@@ -310,7 +310,7 @@ const LEARN_LAT = 13;   // 이 사람의 지난 기록으로 학습한 '평소 �
 const RESP = {
   pre:   { lv: 1,   mix: null,                        pill: '잠들기 전 · 오늘 밤 소리',  why: '취침 시간에 자동으로 시작해 오늘 밤 만든 소리를 틉니다.' },
   fade:  { lv: 0,   mix: null,                        pill: '잠듦 예측 · 줄이고 끔',     why: '평소 잠드는 시간이 지나 5분에 걸쳐 줄이고 끕니다. 밤새 틀지 않습니다.' },
-  awake: { lv: .35, mix: { ambient: .8, brown: .35 }, pill: '깸 · 다시 잠드는 소리',     why: '깨서 버튼을 한 번 누르면(암밴드 연구 모드는 자동) 작은 소리를 다시 틉니다.' },
+  awake: { lv: .35, mix: { ambient: .8, brown: .35 }, pill: '깸 · 다시 잠드는 소리',     why: '2분 넘게 깬 신호가 이어지면 작은 소리를 다시 틉니다(웨어러블 정밀 모드, 2R 검증 예정). 스마트폰만 쓰면 버튼으로 틉니다.' },
   off:   { lv: 0,   mix: null,                        pill: '다시 끔 · 아침까지 조용히', why: '5분 뒤부터 줄여 끄고 아침까지 조용히 둡니다.' },
   wake:  { lv: 0,   mix: null,                        pill: '깨우는 중',                 why: '새소리에서 멜로디로 조금씩 키웁니다.' },
 };
@@ -320,24 +320,24 @@ function watchPlan(rec) {
   const seg = rec.seg.map(([k, a, b]) => { let s0 = toMin(a), e0 = toMin(b); while (s0 < prev) s0 += 1440; while (e0 < s0) e0 += 1440; prev = e0; return { k, s: s0, e: e0 }; });
   let tgt = toMin(rec.target); while (tgt < seg[0].s) tgt += 1440;
   const f = fromMin, t0 = seg[0].s - 10, last = seg[seg.length - 1].e, at = m => { const x = seg.find(x => m >= x.s && m < x.e); return x ? x.k : null; };
-  let wakeStart = tgt, why = null;                                                                      // 목표 30분 전부터 얕은 잠을 찾음(앱에서는 웨어러블 기기가 실시간으로)
-  for (let m = tgt - 30; m < tgt; m++) { const k = at(m); if (k === 'core' || k === 'awake' || k === null) { wakeStart = m; why = k === 'core' ? '얕은 잠이라' : '이미 깨어 있어'; break; } }
+  let wakeStart = tgt, why = null;                                                                      // 정한 시각 30분 전부터 천천히 키움
+  wakeStart = tgt - 30;                                                                                 // 정한 시각 30분 전부터 천천히 키움
   const onset = seg.find(x => x.k !== 'awake').s;                       // 아침에 읽는 실제 잠든 시각
   const fadeStart = t0 + LEARN_LAT, offAt = fadeStart + 5;              // 학습된 평소 입면 시간으로 예측
   const ev = [{ m: t0, key: 'pre', text: '취침 시간에 자동 시작. 오늘 밤 만든 소리를 틉니다.' },
               { m: fadeStart, key: 'fade', text: `학습된 평소 잠드는 시간(${LEARN_LAT}분)이 지남. 5분에 걸쳐 줄이고 ${f(offAt)}에 끕니다.` }];
   const snd = [[t0, 1], [fadeStart, 1], [offAt, 0]];
-  const arm = [[t0, 1], [onset + 3, 1], [onset + 5, 0]];               // 암밴드 연구 모드: 잠듦이 3분 이어지면 바로 줄여 끔
+  const arm = [[t0, 1], [onset + 3, 1], [onset + 5, 0]];               // 웨어러블 정밀 모드(시뮬레이션): 잠듦이 3분 이어지면 줄여 끔
   let handled = 0, skipped = 0, onMin = offAt - t0;
   seg.forEach(x => {
     if (x.k !== 'awake' || x.s < offAt || x.s >= wakeStart) return;
     if (x.e - x.s <= 2) { skipped++; return; }
     handled++; const m = x.s + 2, end = m + 10;
-    ev.push({ m, key: 'note', text: `기록상 ${f(x.s)}~${f(x.e)} 깸. 암밴드는 감지해 자동으로 다시 잠드는 소리를 틀고, 스마트폰·웨어러블 기기는 버튼을 누를 때만 틉니다(그래프에서 뺌).` });
+    ev.push({ m, key: 'note', text: `기록상 ${f(x.s)}~${f(x.e)} 깸. 웨어러블 정밀 모드(2R 검증 예정)는 2분 넘게 깬 신호가 이어지면 자동으로 다시 잠드는 소리를 틀고, 스마트폰·웨어러블 기기는 버튼을 누를 때만 틉니다(그래프에서 뺌).` });
     arm.push([m, 0], [m + .5, .35], [x.e + 3, .35], [x.e + 4, 0]);
   });
-  const ramp = clamp(tgt - wakeStart, 5, 10), end = Math.max(last, wakeStart + ramp);
-  ev.push({ m: wakeStart, key: 'wake', text: why ? `목표 ${rec.target}의 ${tgt - wakeStart}분 전. 웨어러블 기기가 심박·움직임으로 ${why} 기상 소리를 시작합니다.` : `목표 ${rec.target}. 얕은 잠을 찾지 못해 목표 시각에 기상 소리를 시작합니다.` });
+  const ramp = 30, end = Math.max(last, wakeStart + ramp);
+  ev.push({ m: wakeStart, key: 'wake', text: `목표 ${rec.target}의 30분 전. 기상 소리를 천천히 키우기 시작합니다.` });
   snd.push([wakeStart, 0], [end, 0]); arm.push([wakeStart, 0], [end, 0]);
   const tot = {}; seg.forEach(x => { tot[x.k] = (tot[x.k] || 0) + x.e - x.s; });
   const morning = `건강 앱 기록을 읽어 실제 잠든 시각 ${f(onset)}과 예측 ${f(fadeStart)}을 비교(${Math.abs(fadeStart - onset)}분 차이), 다음 밤 끄는 시점을 고칩니다.`;
@@ -479,8 +479,14 @@ function home() {
   view.innerHTML = `
   <section class="stack" style="gap:14px;padding-top:14px">
     <h1>잠든 순간 끄고,<br>깨면 다시 틉니다</h1>
-    <p class="lead">오늘 밤 소리를 만들어 틀고, 심박으로 잠든 순간과 깬 순간을 잡아 끄고 다시 틉니다. 스마트폰만으로도 평소 잠드는 시간을 배워 씁니다.</p>
+    <p class="lead">오늘 밤 소리를 만들어 틀고, 평소 잠드는 시간에 맞춰 줄이고 끕니다. 웨어러블 심박으로 잠든·깬 순간을 잡는 정밀 모드는 실제 수면 기록으로 목표 동작을 보여 드립니다.</p>
   </section>
+  <div class="card"><h3>지금 구현 상태 (2026.11)</h3>
+    <ul class="acts">
+      <li><div><strong>구현 완료 · 기본 모드</strong><span>10초 체크, 기기 안 소리 합성, 평소 잠드는 시간에 맞춘 끄기, 깼을 때 버튼으로 다시 틀기, 정한 시각에 천천히 깨우기</span></div></li>
+      <li><div><strong>시뮬레이션 · 웨어러블 정밀 모드</strong><span>공개 수면 기록과 대표자 기록에 규칙을 적용한 목표 동작입니다. 실시간 감지가 아닙니다.</span></div></li>
+      <li><div><strong>2R 검증 예정</strong><span>심박·움직임으로 잠든·깬 순간을 실시간 추정하고 소리를 자동으로 끄고 다시 트는 기능 (아직 검증 전)</span></div></li>
+    </ul></div>
   ${t && t.routine ? `<div class="card"><span class="tag">오늘 밤 루틴 준비됨</span><div class="big">${esc(comboName(t.routine.combo))}</div><div class="why">${t.routine.bed}에 눕고 ${t.routine.wake}에 일어납니다.</div></div>` : ''}
   <div class="stack">
     <button class="btn" data-act="toCompare">실제 기록 비교: 기존 방식 vs SLEEP:ON</button>
@@ -489,12 +495,12 @@ function home() {
   </div>
   <ol class="steps">
     <li><b>1</b><div><strong>오늘 밤 루틴</strong><span>긴장도, 피로도, 일정, 기상 시각으로 소리와 행동과 취침 시각을 정합니다.</span></div></li>
-    <li><b>2</b><div><strong>잠든 순간 끄고, 깨면 다시 틀기</strong><span>심박으로 잠든 순간에 줄이고 끄며(스마트폰만 쓰면 평소 잠드는 시간에), 2분 넘게 깨면 작은 소리로 다시 틉니다. 밤새 트는 소리는 꿈 수면(REM)을 줄인다는 연구가 있어 켜 두지 않습니다.</span></div></li>
-    <li><b>3</b><div><strong>얕은 잠에 천천히 깨우기</strong><span>기상 30분 전부터 웨어러블 기기가 심박과 움직임으로 얕은 잠을 찾아 새소리에서 멜로디로 깨웁니다.</span></div></li>
+    <li><b>2</b><div><strong>잠들면 끄고, 깨면 다시 틀기</strong><span>스마트폰만 쓰면 평소 잠드는 시간에 줄이고 끄며, 깨면 버튼 한 번으로 다시 틉니다. 웨어러블 정밀 모드(2R 검증 예정)는 2분 넘게 깬 신호가 이어질 때만 작게 다시 틀고, 신호가 불확실하면 그대로 둡니다. 밤새 트는 소음은 효과 근거가 약해 켜 두지 않습니다.</span></div></li>
+    <li><b>3</b><div><strong>정한 시각에 천천히 깨우기</strong><span>일어날 시각 30분 전부터 새소리에서 멜로디로 소리를 조금씩 키워 깨웁니다.</span></div></li>
     <li><b>4</b><div><strong>아침에 배우기</strong><span>건강 앱 기록과 아침 체크로 실제 잠든 시각을 확인해 다음 밤 끄는 시점과 소리를 고칩니다.</span></div></li>
   </ol>
   ${last ? `<div class="card"><h3>지난 기록</h3><div class="big">${last.latency}분 만에 잠듦 · 개운함 ${last.fresh}/5</div></div>` : ''}
-  <p class="small">웹 MVP는 웨어러블이 남긴 기록에 규칙을 적용해 보거나, 웨어러블 없이 예측 시각과 버튼으로 쓸 수 있습니다. 잠드는 순간을 실시간으로 감지하는 기능은 암밴드로 2027년에 시험합니다. 치료나 진단을 위한 서비스가 아닙니다.</p>`;
+  <p class="small">웹 MVP는 웨어러블이 남긴 기록에 규칙을 적용해 보거나, 웨어러블 없이 예측 시각과 버튼으로 쓸 수 있습니다. 잠드는 순간을 실시간으로 감지하는 기능은 2R(2027)에서 웨어러블로 검증할 예정이며, 아직 검증 전입니다. 치료나 진단을 위한 서비스가 아닙니다.</p>`;
 }
 
 function check() {
@@ -582,7 +588,7 @@ function startNight(mode) {
 }
 function runReal(r) {
   const now = new Date(), w = toMin(r.wake); const wake = new Date(now); wake.setHours(Math.floor(w / 60), w % 60, 0, 0); if (wake <= now) wake.setDate(wake.getDate() + 1);
-  sess.wakeAt = wake.getTime(); sess.span = sess.wakeAt - sess.t0;
+  sess.wakeAt = Math.max(Date.now() + 60000, wake.getTime() - 30 * 60000); sess.span = wake.getTime() - sess.t0;
   logEv(nowLabel(), '수면 시작. 소리를 틉니다.');
   armFade(r.fadeAfter);
 }
@@ -607,9 +613,9 @@ function runDemo(r) {
   setPhase('awake', '시연입니다. 하룻밤의 흐름을 정해 둔 순서로 보여 줍니다.');
   later(9, () => { Sound.ramp(0, 7); Sound.tempo(48); logEv(unrel(bedR + 18), '평소 잠드는 시간이 지남. 음량과 박자를 줄입니다.'); setPhase('fading', '잠드셨을 시각이라 소리를 줄여 끕니다.'); });
   later(16, () => { logEv(unrel(bedR + 23), '무음으로 바꿨습니다.'); setPhase('silent', '아침까지 조용히 둡니다.'); });
-  later(26, () => { Sound.ramp(.35, 1.5); logEv(unrel(mid), '깨서 버튼을 눌렀습니다. 작은 소리를 다시 틉니다.'); setPhase('resleep', '밤중에 깨면 버튼 한 번으로 작은 소리를 다시 틉니다(암밴드 연구 모드는 자동).'); });
+  later(26, () => { Sound.ramp(.35, 1.5); logEv(unrel(mid), '깨서 버튼을 눌렀습니다. 작은 소리를 다시 틉니다.'); setPhase('resleep', '밤중에 깨면 버튼 한 번으로 작은 소리를 다시 틉니다(웨어러블 정밀 모드의 자동 다시 틀기는 2R 검증 예정).'); });
   later(33, () => { Sound.ramp(0, 4); logEv(unrel(mid + 8), '정해 둔 시간이 지나 다시 줄여 끕니다.'); setPhase('silent', '아침까지 조용히 둡니다.'); });
-  later(43, () => { beginWake(`기상 30분 안, 얕은 잠 신호(웨어러블 기기). 목표 ${r.wake}보다 19분 먼저 깨우기 시작합니다.`, 10); });
+  later(43, () => { beginWake(`목표 ${r.wake}의 30분 전. 기상 소리를 조금씩 키우기 시작합니다.`, 10); });
   later(75, () => { if (sess && sess.phase === 'waking') endNight(); });
 }
 function runWatch() {
@@ -626,7 +632,7 @@ function runWatch() {
 function tick() {
   if (!sess) return;
   const el = Date.now() - sess.t0, K = sess.keys; sess.p = K && K.length > 1 ? clamp((simClock() - K[0][1]) / (K[K.length - 1][1] - K[0][1]), 0, 1) : clamp(el / sess.span, 0, 1);
-  if (sess.mode === 'real' && sess.phase !== 'waking' && Date.now() >= sess.wakeAt) beginWake(`목표 시각 ${S.tonight.routine.wake}. 기상 소리를 시작합니다.`, 300);
+  if (sess.mode === 'real' && sess.phase !== 'waking' && Date.now() >= sess.wakeAt) beginWake(`목표 ${S.tonight.routine.wake}의 30분 전. 기상 소리를 천천히 키웁니다.`, Math.max(60, Math.round((sess.t0 + sess.span - Date.now()) / 1000)));
   sess.trace.push([sess.p, clamp(Sound.level(), 0, 1), clamp(Sound.wakeLevel(), 0, 1)]);
   if (sess.trace.length > 1500) sess.trace = sess.trace.filter((_, i) => i % 2 === 0);
   const c = $('#clock'); if (c) c.textContent = nowLabel();
@@ -674,7 +680,7 @@ function sleep() {
   const demo = sess.mode === 'demo', rec = sess.mode === 'watch';
   view.innerHTML = `
   <section class="sleep">
-    <div class="row between"><span class="pill" id="phase"></span><span class="mode">${demo ? '시연 · 정해 둔 신호' : rec ? '실제 기록 재생 · 자주 깨는 사람(C)' : '기본 모드 · 스마트폰'}</span></div>
+    <div class="row between"><span class="pill" id="phase"></span><span class="mode">${demo ? '시연 · 정해 둔 신호' : rec ? '실제 기록 재생 · 목표 동작 시뮬레이션' : '기본 모드 · 스마트폰'}</span></div>
     <div class="clock" id="clock">--:--</div>
     <p class="note" id="phaseNote"></p>
     <figure class="trace"><canvas id="night" role="img" aria-label="밤 동안의 소리 크기 변화"></canvas>
@@ -811,10 +817,10 @@ function chart(list, base) {
 
 const CRESP = {
   pre:    { lv: 1,   pill: '잠들기 전 · 오늘 밤 소리',   why: '오늘 밤 만든 소리를 틉니다.' },
-  fade:   { lv: 0,   pill: '잠듦 감지 · 줄이고 끔',      why: '심박으로 잠든 순간을 잡아 3분 확인한 뒤 줄여 끕니다. 밤새 틀지 않습니다.' },
-  wake:   { lv: 0,   pill: '얕은 잠 · 깨우는 중',         why: '새소리에서 멜로디로 조금씩 키웁니다. 기존 알람은 목표 시각에 깊은 잠이어도 울립니다.' },
-  awake:  { lv: .35, pill: '깸 감지 · 다시 잠드는 소리', why: '2분 넘게 깨어 있어 작은 소리를 다시 틉니다.' },
-  off:    { lv: 0,   pill: '다시 잠듦 · 줄이고 끔',      why: '다시 잠든 순간을 잡아 줄여 끕니다.' },
+  fade:   { lv: 0,   pill: '잠듦 · 줄이고 끔',          why: '기록상 잠든 순간에 맞춰 3분 확인한 뒤 줄여 끕니다(목표 동작 시뮬레이션). 밤새 틀지 않습니다.' },
+  wake:   { lv: 0,   pill: '정한 시각 전 · 깨우는 중',     why: '목표 30분 전부터 새소리에서 멜로디로 조금씩 키웁니다. 기존 알람은 목표 시각에 한 번에 울립니다.' },
+  awake:  { lv: .35, pill: '깸 · 다시 잠드는 소리',     why: '2분 넘게 깬 신호가 이어져 작은 소리를 다시 틉니다. 신호가 불확실하면 그대로 둡니다.' },
+  off:    { lv: 0,   pill: '다시 잠듦 · 줄이고 끔',      why: '다시 잠들면 천천히 줄여 끕니다.' },
 };
 const dur = m => `${Math.floor(m / 60)}:${pad(Math.round(m % 60))}`;
 function cPlan() {
@@ -822,7 +828,7 @@ function cPlan() {
     { m: c.on + 3, key: 'fade', text: `${dur(c.on)}에 잠듦. 3분 확인 뒤 줄여서 끕니다.` }];
   c.W.forEach(([a, b]) => { ev.push({ m: a + 2, key: 'awake', text: `${dur(a)}부터 깸. 2분 넘게 깨어 있어 작은 소리를 다시 틉니다.` });
     ev.push({ m: b + 3, key: 'off', text: `${dur(b)}에 다시 잠듦. 줄여서 끕니다.` }); });
-  ev.push({ m: c.wake.start, key: 'wake', text: `목표 ${dur(c.wake.tgt)}의 30분 전부터 살펴, 얕은 잠이 2분 이어진 ${dur(c.wake.start)}에 기상 소리를 시작합니다.` });
+  ev.push({ m: c.wake.start, key: 'wake', text: `목표 ${dur(c.wake.tgt)}의 30분 전부터 기상 소리를 조금씩 키웁니다.` });
   const snd = [[0, 1], [c.on + 3, 1], [c.on + 5, 0]];
   c.W.forEach(([a, b]) => snd.push([a + 2, 0], [a + 2.5, .35], [b + 3, .35], [b + 4, 0])); snd.push([c.xmax, 0]);
   const wk = [[c.wake.start, 0], [c.wake.start + c.wake.ramp, 1], [c.xmax, 1]];
@@ -831,14 +837,15 @@ function cPlan() {
 function watch() {
   const { c, ev } = cPlan();
   const g = cmpChart({ ...c, title: 'C', ticks: [0, 2, 4, 6, 8].map(h => [h * 60, h + '시간']) });
-  const RULES = [['잠들기 전', '오늘 밤 만든 소리', '100%'], ['잠든 순간(심박)', '3분 확인 뒤 줄여서 끔', '0%'],
+  const RULES = [['잠들기 전', '오늘 밤 만든 소리', '100%'], ['잠든 순간', '3분 확인 뒤 줄여서 끔', '0%'],
     ['2분 넘게 깸', '작은 소리로 다시 틂', '35%'], ['다시 잠듦', '3분 확인 뒤 줄여서 끔', '0%'],
     ['2분 안의 짧은 깸', '그대로 둠<br><span class="small">깬 기억이 남으려면 평균 약 4분(Winser 외 2013)</span>', '–'],
-    ['기상 30분 전 얕은 잠', '기상 소리<br><span class="small">심박·움직임으로 얕은 잠을 확인(기존 알람은 목표 시각에 울림)</span>', '점점 크게']];
+    ['신호가 불확실할 때', '그대로 둠<br><span class="small">연결이 끊기면 갑자기 켜지지 않게 기본 모드로 전환</span>', '–'],
+    ['목표 30분 전부터', '기상 소리<br><span class="small">정한 시각까지 천천히 키움(기존 알람은 목표 시각에 한 번에 울림)</span>', '점점 크게']];
   view.innerHTML = `
   <section class="stack" style="padding-top:8px"><h2>실제 기록으로 듣기: 밤중에 자주 깨는 사람</h2>
     <p class="lead">공개 데이터의 실제 수면 기록입니다. 25분 만에 잠들고 밤중에 2분 넘게 7번 깼습니다. 같은 밤에 기존 수면 앱·유튜브 음악(30분 끄기 예약)과 SLEEP:ON을 비교합니다.</p></section>
-  <figure class="chart">${g}<figcaption>맨 위 줄은 수면 검사(빨강 깸, 파랑 잠)이고, 가로는 불 끈 뒤 시간입니다. SLEEP:ON은 심박으로 잠든·깬 순간을 잡는 목표 동작입니다. 노란색은 기상 소리(목표 기상 7:40은 예시)입니다.</figcaption></figure>
+  <figure class="chart">${g}<figcaption>맨 위 줄은 수면 검사(빨강 깸, 파랑 잠)이고, 가로는 불 끈 뒤 시간입니다. SLEEP:ON은 심박으로 잠든·깬 순간을 잡는 목표 동작 시뮬레이션입니다(실시간 감지는 2R 검증 예정). 노란색은 기상 소리(목표 기상 7:50은 예시)입니다.</figcaption></figure>
   <div class="sum">
     <div class="card"><h3>깼을 때 다시 틀어 준 횟수</h3><div class="n">${c.W.length}<small>번</small></div><div class="why">기존 방식은 0번 · 짧은 깸 ${c.short}번은 그대로</div></div>
     <div class="card"><h3>잠든 뒤에도 울린 시간</h3><div class="n">3<small>분</small></div><div class="why">기존 방식은 ${Math.max(0, 30 - c.on)}분</div></div>
@@ -858,13 +865,13 @@ function watch() {
     </ul></div>
   <div class="card"><h3>아직 아닌 것</h3>
     <ul class="acts">
-      <li><div><strong>SLEEP:ON 선은 목표 동작입니다</strong><span>수면 검사로 확인한 잠든·깬 순간에 맞췄습니다. 심박으로 이 순간을 얼마나 정확히 잡는지는 2027년 암밴드 시험에서 확인합니다. 스마트폰만 쓰면 평소 잠드는 시간에 끄고, 깨면 버튼으로 다시 틉니다.</span></div></li>
+      <li><div><strong>SLEEP:ON 선은 목표 동작 시뮬레이션입니다</strong><span>수면 검사로 확인한 잠든·깬 순간에 맞췄습니다. 심박으로 이 순간을 얼마나 정확히 잡는지는 2R(2027) 기술 검증에서 확인할 예정이며, 아직 검증 전입니다. 스마트폰만 쓰면 평소 잠드는 시간에 끄고, 깨면 버튼으로 다시 틉니다.</span></div></li>
     </ul></div>
   <p class="small" style="opacity:.75">데이터: Walch 2019, PhysioNet 공개 데이터(스마트워치 심박과 같은 밤 수면 검사).</p>`;
 }
 /* ---------------------------------------------------------------- compare: public data (Walch 2019) */
 const CMP = [{"k":"A","first":0,"rle":[82,6,1,28,1,62],"on":41.0,"W":[],"xmax":90,"short":12},{"k":"B","first":0,"rle":[7,114,1,58],"on":3.5,"W":[],"xmax":90,"short":12},{"k":"C","first":0,"rle":[50,60,12,19,20,6,1,20,7,124,1,4,2,13,7,43,2,3,2,109,1,5,3,2,12,1,2,42,3,55,2,1,1,1,4,1,1,194,1,24,1,2,10,14,1,11,1,13,38],"on":25.0,"W":[[55.0,61.0],[70.5,80.5],[94.0,97.5],[169.5,173.0],[258.0,264.0],[318.0,320.0],[432.0,437.0]],"xmax":480,"short":16}];
-CMP.find(x => x.k === 'C').wake = { tgt: 460, start: 441, ramp: 10 };   // 목표 기상 예시 7:40, 30분 창에서 얕은 잠(N1·N2)이 2분 이어진 첫 시점
+CMP.find(x => x.k === 'C').wake = { tgt: 470, start: 440, ramp: 30 };   // 목표 기상 예시 7:50, 30분 전부터 천천히 키움
 const CMP_TXT = { A: ['A. 잠드는 데 41분 걸린 사람', '깨어 있는데 소리 없음', '11분', '0분', '기존은 잠들기 11분 전에 꺼짐 → SLEEP:ON은 잠든 뒤에 끔'],
   B: ['B. 3.5분 만에 잠든 사람', '잠든 뒤에도 울린 시간', '26.5분', '3분', '기존은 잠든 뒤 26.5분 더 울림 → SLEEP:ON은 3분 만에 끔'],
   C: ['C. 밤중에 2분 넘게 7번 깬 사람', '깼을 때 다시 틀어 준 횟수', '0번', '7번', '기존은 깬 7번 모두 이미 꺼진 뒤 → SLEEP:ON은 7번 다시 틀어 줌. 2분 안의 짧은 깸은 그대로 둠'] };
@@ -879,7 +886,7 @@ function cmpChart(c) {
   g += area(old, 40, 40, '#D06A2A') + area(son, 92, 40, '#14A38B');
   if (c.wake) { const w = c.wake, gold = '#FFD88A';
     g += area([[w.tgt, 0], [w.tgt + .5, 1], [c.xmax, 1]], 40, 40, gold) + area([[w.start, 0], [w.start + w.ramp, 1], [c.xmax, 1]], 92, 40, gold);
-    g += `<text x="${X(w.tgt) - 3}" y="52" text-anchor="end" fill="${gold}">알람</text><text x="${X(w.start) - 3}" y="104" text-anchor="end" fill="${gold}">얕은 잠에 깨움</text>`; }
+    g += `<text x="${X(w.tgt) - 3}" y="52" text-anchor="end" fill="${gold}">알람</text><text x="${X(w.start) - 3}" y="104" text-anchor="end" fill="${gold}">천천히 깨움</text>`; }
   g += `<line x1="${X(c.on)}" x2="${X(c.on)}" y1="4" y2="134" stroke="#E9ECFF" stroke-dasharray="3 3" opacity=".6"/><text x="${X(c.on) + 3}" y="44" class="v">잠듦 ${c.onLabel || c.on + '분'}</text>`;
   g += `<text x="0" y="23">${c.stageLabel || '수면 검사'}</text><text x="0" y="64">기존 방식</text><text x="0" y="116" class="v">SLEEP:ON</text>`;
   if (c.ticks) { c.ticks.forEach(([t, lab]) => { g += `<text x="${X(t)}" y="148" text-anchor="middle">${lab}</text>`; }); return g + '</svg>'; }
@@ -899,7 +906,7 @@ function compare() {
   <div class="card"><h3>읽는 법</h3><ul class="acts">
     <li><div><strong>기존 방식</strong><span>수면 앱이나 유튜브 수면 음악을 틀고 끄기 예약(보통 30분)을 걸어 둔 경우입니다. 잠들었는지와 상관없이 정해 둔 시간에 꺼집니다.</span></div></li>
     <li><div><strong>빨간 짧은 줄에 반응하지 않는 이유</strong><span>2분 안에 다시 잠든 짧은 깸입니다. 대부분 기억하지 못하고, 깬 것을 기억하려면 평균 약 4분 깨어 있어야 했습니다(Winser 외 2013). 그래서 짧은 깸은 그대로 두고, 2분 넘게 깨어 있을 때 기억에 남기 전에 작은 소리로 다시 틉니다.</span></div></li>
-    <li><div><strong>아직 아닌 것</strong><span>SLEEP:ON 선은 수면 검사로 확인한 순간에 맞춘 목표 동작입니다. 심박으로 이 순간을 얼마나 정확히 잡는지는 2027년 암밴드 시험에서 확인합니다.</span></div></li>
+    <li><div><strong>아직 아닌 것</strong><span>SLEEP:ON 선은 수면 검사로 확인한 순간에 맞춘 목표 동작 시뮬레이션입니다. 심박으로 이 순간을 얼마나 정확히 잡는지는 2R(2027) 기술 검증에서 확인할 예정이며, 아직 검증 전입니다.</span></div></li>
   </ul></div>
   <p class="small" style="opacity:.75">데이터: Walch 2019, PhysioNet 공개 데이터(31명의 스마트워치 심박과 같은 밤 수면 검사).</p>
   <button class="btn ghost" data-act="toWatch">실제 기록으로 듣기</button>`;
@@ -908,11 +915,11 @@ function compare() {
 function about() {
   view.innerHTML = `
   <section class="stack" style="padding-top:8px"><h2>이 웹 MVP가 하는 일</h2>
-    <p class="lead">SLEEP:ON은 잠드는 데 30분 넘게 걸리는 사람을 위한 수면 루틴 앱입니다. 그날 밤 소리를 만들고, 잠들 무렵 줄여서 끄고, 얕은 잠에 깨우며, 아침 기록으로 다음 밤을 고칩니다. 이 웹 버전은 그 흐름을 앱보다 먼저 써 볼 수 있게 만든 것입니다.</p></section>
+    <p class="lead">SLEEP:ON은 잠드는 데 30분 넘게 걸리는 사람을 위한 수면 루틴 앱입니다. 그날 밤 소리를 만들고, 잠들 무렵 줄여서 끄고, 정한 시각에 천천히 깨우며, 아침 기록으로 다음 밤을 고칩니다. 이 웹 버전은 그 흐름을 앱보다 먼저 써 볼 수 있게 만든 것입니다.</p></section>
   <div class="scroll"><table><thead><tr><th>단계</th><th>지금 웹에서</th><th>스마트폰·웨어러블 앱에서</th></tr></thead><tbody>
-    <tr><td>오늘 밤 루틴</td><td>네 가지 답과 지난 기록으로 소리, 행동, 취침 시각을 정합니다.</td><td>기록이 쌓이면 개인별 규칙 학습</td></tr>
-    <tr><td>잠든 뒤 소리</td><td>평소 잠드는 시간이 지나면 줄여서 끄고, 깨면 버튼으로 다시 틉니다. 실제 기록에 같은 규칙을 적용해 볼 수 있습니다.</td><td>웨어러블 기기 기록을 아침마다 읽어 끄는 시점을 사람마다 학습. 잠드는 순간의 실시간 감지는 암밴드로 2027년 시험</td></tr>
-    <tr><td>기상</td><td>목표 시각부터 5분에 걸쳐 새소리와 멜로디가 커집니다.</td><td>목표 30분 전부터 웨어러블 기기가 심박·움직임으로 얕은 잠을 찾아 깨움</td></tr>
+    <tr><td>오늘 밤 루틴</td><td>네 가지 답과 지난 기록으로 소리, 행동, 취침 시각을 정합니다.</td><td>처음엔 규칙으로, 기록이 쌓이면 사람별 개인화 모델로 학습</td></tr>
+    <tr><td>잠든 뒤 소리</td><td>평소 잠드는 시간이 지나면 줄여서 끄고, 깨면 버튼으로 다시 틉니다. 실제 기록에 같은 규칙을 적용해 볼 수 있습니다.</td><td>웨어러블 심박·움직임으로 잠든·깬 순간을 추정해 자동으로 끄고 다시 틂(2R 검증 예정, 아직 검증 전). 2분 넘게 깬 신호가 이어질 때만 다시 틀고, 불확실하면 그대로 둠</td></tr>
+    <tr><td>기상</td><td>목표 30분 전부터 새소리와 멜로디가 천천히 커집니다.</td><td>같은 방식(정한 시각에 천천히 깨움)</td></tr>
     <tr><td>아침 체크</td><td>입면 시간과 개운함을 남기면 다음 밤 설정이 바뀌고 사용 전과 비교합니다.</td><td>건강 앱의 실제 잠든 시각과 함께 14일 전후 비교</td></tr>
   </tbody></table></div>
   <div class="card"><h3>알아 둘 점</h3>

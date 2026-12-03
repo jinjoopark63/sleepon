@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>이사 비용 계산기</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<style>
+/* layout: one phone-width column. Contract → 중개보수 → other costs → total with a
+   stacked breakdown bar → checklist. Same tokens as the 자취 series; the five
+   cost categories get their own colours for the bar only. */
+:root{
+  --bg:#F6F8F7; --card:#FFFFFF; --ink:#16201E; --sub:#5F6B68; --line:#E1E7E5; --field:#F1F4F3;
+  --key:#0F8A7C; --key-ink:#FFFFFF; --key-soft:#E2F3F0;
+  --c-fee:#0F8A7C; --c-move:#2D7BD8; --c-clean:#8A63D2; --c-fix:#E2612D; --c-goods:#B8860B; --c-rent:#D6457A; --c-etc:#7A8784;
+  --display:'Do Hyeon','IBM Plex Sans KR','Apple SD Gothic Neo',sans-serif;
+  --body:'IBM Plex Sans KR','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0F1514; --card:#18211F; --ink:#E8EFED; --sub:#97A5A1; --line:#2A3633; --field:#212B29;
+  --key:#3CC2B1; --key-ink:#06211D; --key-soft:#14332E;
+  --c-fee:#3CC2B1; --c-move:#6AA8F0; --c-clean:#B094EE; --c-fix:#F08A5D; --c-goods:#E0B443; --c-rent:#F07AA5; --c-etc:#97A5A1; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0F1514; --card:#18211F; --ink:#E8EFED; --sub:#97A5A1; --line:#2A3633; --field:#212B29;
+  --key:#3CC2B1; --key-ink:#06211D; --key-soft:#14332E;
+  --c-fee:#3CC2B1; --c-move:#6AA8F0; --c-clean:#B094EE; --c-fix:#F08A5D; --c-goods:#E0B443; --c-rent:#F07AA5; --c-etc:#97A5A1; color-scheme:dark}
+
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{min-height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.55;
+  word-break:keep-all;overflow-wrap:anywhere;-webkit-font-smoothing:antialiased}
+button,input,a{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer}
+:focus-visible{outline:2px solid var(--key);outline-offset:2px;border-radius:10px}
+.app{max-width:460px;margin:0 auto;display:flex;flex-direction:column;gap:16px;
+  padding-left:max(20px, env(safe-area-inset-left, 0px));padding-right:max(20px, env(safe-area-inset-right, 0px));
+  padding-block:24px 40px}
+header{display:flex;flex-direction:column;gap:6px}
+h1{font-family:var(--display);font-weight:400;font-size:34px;line-height:1.2}
+h2{font-size:15px;font-weight:700}
+.muted{color:var(--sub)}
+.small{font-size:13px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.example-chip{font-size:12px;font-weight:700;color:var(--key);background:var(--key-soft);padding:2px 8px;border-radius:999px}
+
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--field);border-radius:12px;padding:4px;gap:4px}
+.seg button{padding:10px 0;border-radius:9px;font-weight:600;color:var(--sub)}
+.seg button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.field label{font-size:12px;color:var(--sub);font-weight:600}
+.box{display:flex;align-items:center;background:var(--field);border-radius:12px;padding:0 12px;min-height:48px}
+.box input{flex:1;min-width:0;border:0;background:none;font-size:18px;font-weight:600;font-variant-numeric:tabular-nums;padding:10px 0;text-align:right}
+.box input:focus{outline:none}
+.box:focus-within{box-shadow:0 0 0 2px var(--key)}
+.box span{color:var(--sub);font-size:15px;margin-left:6px;white-space:nowrap}
+
+/* 중개보수 */
+.fee{display:flex;flex-direction:column;gap:4px;border-top:1px dashed var(--line);padding-top:12px}
+.fee .big{font-family:var(--display);font-size:30px;font-variant-numeric:tabular-nums;color:var(--c-fee)}
+.how{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:13px;color:var(--sub)}
+.how b{color:var(--ink);font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px}
+.switch{width:46px;height:28px;border-radius:99px;background:var(--line);position:relative;flex:none;transition:background .15s}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .15s}
+.switch[aria-checked="true"]{background:var(--key)}
+.switch[aria-checked="true"]::after{transform:translateX(18px)}
+
+/* 비용 줄 */
+.lines{display:flex;flex-direction:column;gap:10px}
+.line{display:grid;grid-template-columns:10px 1fr 130px auto;gap:10px;align-items:center}
+.line .sw{width:10px;height:10px;border-radius:3px;background:var(--c)}
+.line .lbl{min-width:0;font-size:15px;font-weight:500;border:0;background:none;padding:6px 0}
+.line input.lbl{border-bottom:1px dashed var(--line)}
+.line input.lbl:focus{outline:none;border-bottom-color:var(--key)}
+.line .box{min-height:42px}
+.line .box input{font-size:16px}
+.x{font-size:13px;color:var(--sub);padding:4px;width:32px}
+.line.auto .box{background:none;border:1px dashed var(--line)}
+.add{padding:12px;border-radius:12px;border:1.5px dashed var(--line);color:var(--sub);font-weight:600}
+
+/* 합계 */
+.total{background:var(--ink);color:var(--bg);border-radius:18px;padding:18px 20px;display:flex;flex-direction:column;gap:10px}
+.total .lab{font-size:14px;opacity:.8}
+.total .big{font-family:var(--display);font-size:38px;line-height:1.1;font-variant-numeric:tabular-nums}
+.total .cash{display:flex;justify-content:space-between;gap:12px;font-size:14px;border-top:1px solid color-mix(in srgb, var(--bg) 25%, transparent);padding-top:10px}
+.total .cash b{font-variant-numeric:tabular-nums}
+.stack{display:flex;height:14px;border-radius:99px;overflow:hidden;background:var(--line)}
+.stack i{height:100%;background:var(--c)}
+.legend{display:flex;flex-direction:column;gap:6px}
+.lg{display:grid;grid-template-columns:10px 1fr auto 44px;gap:10px;align-items:center;font-size:14px}
+.lg .sw{width:10px;height:10px;border-radius:3px;background:var(--c)}
+.lg b{font-variant-numeric:tabular-nums;font-weight:600}
+.lg em{font-style:normal;color:var(--sub);text-align:right;font-variant-numeric:tabular-nums;font-size:13px}
+
+/* 체크리스트 */
+.check{display:flex;flex-direction:column;gap:8px}
+.ck{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
+.ck:first-of-type{border-top:0}
+.ck input{width:22px;height:22px;accent-color:var(--key);flex:none;margin-top:1px}
+.ck div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ck b{font-weight:600;font-size:15px}
+.ck span{font-size:13px;color:var(--sub)}
+.ck.done b{color:var(--sub);text-decoration:line-through}
+.pill{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;background:var(--key-soft);color:var(--key);margin-left:4px;vertical-align:1px}
+.pill.off{background:var(--field);color:var(--sub)}
+
+.ad{border:1.5px dashed var(--line);border-radius:14px;padding:18px;text-align:center;font-size:13px;color:var(--sub)}
+.more{display:flex;flex-direction:column;gap:8px}
+.more h2{font-size:14px;color:var(--sub);font-weight:600}
+.more a{display:flex;justify-content:space-between;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;text-decoration:none;font-weight:600}
+.more a span{color:var(--sub);font-weight:500;font-size:14px}
+@media (max-width:360px){.line{grid-template-columns:10px 1fr 110px auto}}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main class="app">
+  <header>
+    <h1>이사 비용 계산기</h1>
+    <p class="muted">보증금과 월세를 넣으면 중개보수 상한을 계산하고, 이사에 드는 돈을 한 번에 더해 줘요.</p>
+  </header>
+
+  <section class="panel" aria-labelledby="h-contract">
+    <h2 id="h-contract">어떤 계약이에요?</h2>
+    <div class="seg" role="group" aria-label="계약 종류">
+      <button id="type-monthly" data-type="monthly">월세</button>
+      <button id="type-jeonse" data-type="jeonse">전세</button>
+    </div>
+    <div class="grid">
+      <div class="field"><label for="deposit">보증금</label>
+        <div class="box"><input id="deposit" inputmode="numeric" placeholder="0"><span>만원</span></div></div>
+      <div class="field" id="rent-field"><label for="rent">월세</label>
+        <div class="box"><input id="rent" inputmode="numeric" placeholder="0"><span>만원</span></div></div>
+    </div>
+    <div class="fee">
+      <span class="small muted">중개보수 상한 (이보다 많이 낼 필요 없어요)</span>
+      <span class="big" id="fee-big">0원</span>
+      <div class="how" id="fee-how"></div>
+      <div class="toggle"><span id="vat-label">부가세 10% 더하기<br><span class="small muted">중개사무소가 일반과세자면 따로 받을 수 있어요. 간이과세자는 다를 수 있어요.</span></span>
+        <button class="switch" id="vat" role="switch" aria-checked="false" aria-labelledby="vat-label"></button></div>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="h-costs">
+    <div class="panel-head"><h2 id="h-costs">그 밖에 드는 돈</h2><span class="example-chip" id="ex-chip">예시 금액</span></div>
+    <p class="small muted" id="ex-note">처음 금액은 예시예요. 받은 견적으로 바꿔 주세요.</p>
+    <div class="field"><label>이사 방법</label>
+      <div class="seg" role="group" aria-label="이사 방법">
+        <button data-move="truck">용달</button><button data-move="half">반포장</button><button data-move="full">포장</button>
+      </div></div>
+    <div class="lines" id="lines"></div>
+    <button class="add" id="add-line">+ 항목 추가</button>
+  </section>
+
+  <section class="total" aria-live="polite">
+    <span class="lab">이사로 나가는 돈 (보증금 빼고)</span>
+    <span class="big" id="total">0원</span>
+    <div class="stack" id="stack" aria-hidden="true"></div>
+    <div class="cash"><span>보증금까지 이사 때 필요한 현금</span><b id="cash">0원</b></div>
+  </section>
+  <section class="panel" aria-label="항목별 비율"><div class="legend" id="legend"></div></section>
+
+  <section class="panel" aria-labelledby="h-check">
+    <h2 id="h-check">이사 체크리스트</h2>
+    <div class="check" id="check"></div>
+  </section>
+
+  <!-- 출시할 때 이 자리를 앱인토스 광고(배너)로 바꿔요 -->
+  <div class="ad">광고 자리 (토스에 올릴 때 광고로 바뀌어요)</div>
+  <nav class="more" aria-label="다른 앱">
+    <h2>자취 시리즈</h2>
+    <a href="../jachwi-quiz/index.html">오늘의 자취 퀴즈 <span>하루 5문제 →</span></a>
+    <a href="../jachwi-type/index.html">나의 자취 유형 테스트 <span>1분 →</span></a>
+    <a href="../unit-price/index.html">뭐가 더 쌀까 <span>단위가격 비교 →</span></a>
+  </nav>
+</main>
+
+<script>
+/* ───────── 중개보수 상한요율 (주택 임대차) ─────────
+   공인중개사법 시행규칙 별표 1, 2021.10.19 이후 계약분. 시·도 조례로 정해지니
+   지역에 따라 다를 수 있어요. cap은 한도액(원), 없으면 null. */
+const FEE_TABLE = [
+  {under: 5e7,   rate:0.005, cap:200000, label:'5천만 원 미만'},
+  {under: 1e8,   rate:0.004, cap:300000, label:'5천만~1억 원 미만'},
+  {under: 6e8,   rate:0.003, cap:null,   label:'1억~6억 원 미만'},
+  {under: 12e8,  rate:0.004, cap:null,   label:'6억~12억 원 미만'},
+  {under: 15e8,  rate:0.005, cap:null,   label:'12억~15억 원 미만'},
+  {under: Infinity, rate:0.006, cap:null, label:'15억 원 이상'},
+];
+/* 거래금액: 전세는 보증금. 월세는 보증금 + 월세×100, 그게 5천만 원 미만이면 보증금 + 월세×70 */
+function brokerFee(type, depositWon, rentWon){
+  let base, formula;
+  if(type === 'jeonse' || !rentWon){ base = depositWon; formula = '보증금'; }
+  else {
+    base = depositWon + rentWon*100; formula = '보증금 + 월세×100';
+    if(base < 5e7){ base = depositWon + rentWon*70; formula = '보증금 + 월세×70'; }
+  }
+  const row = FEE_TABLE.find(r => base < r.under);
+  const raw = Math.floor(base * row.rate);
+  const fee = row.cap ? Math.min(raw, row.cap) : raw;
+  return {base, formula, row, raw, fee, capped: row.cap !== null && raw > row.cap};
+}
+
+/* ───────── 비용 항목 ───────── */
+const MOVE_EXAMPLE = {truck:150000, half:400000, full:700000};   // 예시 금액이에요. 실제 견적은 짐 양·거리·층수에 따라 달라요.
+const MOVE_LABEL = {truck:'용달 이사', half:'반포장 이사', full:'포장 이사'};
+const defaults = () => ({
+  type:'monthly', deposit:1000, rent:50, vat:false, move:'half', example:true,
+  lines:[
+    {id:'move',  c:'move',  label:'이사업체', amount:MOVE_EXAMPLE.half},
+    {id:'clean', c:'clean', label:'입주 청소', amount:200000},
+    {id:'fix',   c:'fix',   label:'도배·수리', amount:0},
+    {id:'goods', c:'goods', label:'생활용품', amount:150000},
+  ],
+  firstRent:true, checks:{}
+});
+let S;
+try{ S = JSON.parse(localStorage.getItem('moving-cost')); }catch(e){}
+if(!S || !Array.isArray(S.lines)) S = defaults();
+function persist(){ try{ localStorage.setItem('moving-cost', JSON.stringify(S)); }catch(e){} }
+
+const won = n => Math.round(n).toLocaleString('ko-KR');
+const esc = s => String(s).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+const digits = v => +String(v).replace(/\D/g,'').slice(0,10) || 0;
+const $ = id => document.getElementById(id);
+function bindMoney(el, get, set){
+  el.value = get() ? won(get()) : '';
+  el.addEventListener('input', () => { const n = digits(el.value); set(n); el.value = n ? won(n) : ''; S.example = false; update(); });
+}
+
+/* 계약 */
+bindMoney($('deposit'), () => S.deposit, n => S.deposit = n);
+bindMoney($('rent'), () => S.rent, n => S.rent = n);
+document.querySelectorAll('[data-type]').forEach(b => b.onclick = () => { S.type = b.dataset.type; renderLines(); update(); });
+$('vat').onclick = () => { S.vat = !S.vat; update(); };
+document.querySelectorAll('[data-move]').forEach(b => b.onclick = () => {
+  S.move = b.dataset.move;
+  const l = S.lines.find(x=>x.id==='move');
+  if(l){ l.label = '이사업체'; if(S.example) l.amount = MOVE_EXAMPLE[S.move]; }
+  renderLines(); update();
+});
+
+/* 비용 줄 그리기. 중개보수와 첫 달 월세는 자동으로 계산돼요. */
+function renderLines(){
+  const rows = S.lines.map((l,i)=>`
+    <div class="line" style="--c:var(--c-${l.c})">
+      <span class="sw"></span>
+      ${l.custom ? `<input class="lbl" data-i="${i}" data-k="label" aria-label="항목 이름" placeholder="항목 이름" value="${esc(l.label)}">`
+                 : `<span class="lbl">${l.id==='move'?MOVE_LABEL[S.move]:esc(l.label)}</span>`}
+      <div class="box"><input data-i="${i}" data-k="amount" inputmode="numeric" aria-label="${esc(l.label||'항목')} 금액" placeholder="0" value="${l.amount?won(l.amount):''}"><span>원</span></div>
+      ${l.custom ? `<button class="x" data-del="${i}" aria-label="항목 빼기">빼기</button>` : '<span class="x"></span>'}
+    </div>`).join('');
+  const rentRow = S.type === 'monthly' ? `
+    <div class="line auto" style="--c:var(--c-rent)">
+      <span class="sw"></span><span class="lbl">첫 달 월세</span>
+      <div class="box"><input id="first-rent-amt" aria-label="첫 달 월세" disabled><span>원</span></div>
+      <button class="switch" id="first-rent" role="switch" aria-checked="${S.firstRent}" aria-label="첫 달 월세 포함"></button>
+    </div>` : '';
+  $('lines').innerHTML = rows + rentRow;
+  const fr = $('first-rent');
+  if(fr) fr.onclick = () => { S.firstRent = !S.firstRent; fr.setAttribute('aria-checked', S.firstRent); update(); };
+}
+$('lines').addEventListener('input', e => {
+  const i = e.target.dataset.i; if(i === undefined) return;
+  const l = S.lines[+i];
+  if(e.target.dataset.k === 'label') l.label = e.target.value;
+  else { const n = digits(e.target.value); l.amount = n; e.target.value = n ? won(n) : ''; }
+  S.example = false; update();
+});
+$('lines').addEventListener('click', e => {
+  const d = e.target.closest('[data-del]'); if(!d) return;
+  S.lines.splice(+d.dataset.del, 1); renderLines(); update();
+});
+$('add-line').onclick = () => {
+  S.lines.push({id:'c'+Date.now(), c:'etc', label:'', amount:0, custom:true});
+  renderLines(); update();
+  const inputs = document.querySelectorAll('#lines input.lbl'); inputs[inputs.length-1].focus();
+};
+
+/* 체크리스트. 전월세 신고는 입력한 금액으로 대상인지 알려줘요. */
+function checklist(){
+  const depWon = S.deposit*1e4, rentWon = S.type==='monthly' ? S.rent*1e4 : 0;
+  const report = depWon > 6e7 || rentWon > 3e5;
+  return [
+    {id:'registry', t:'계약 전 등기부등본 확인', d:'소유자와 계약하는 사람이 같은지, 을구에 근저당이 얼마나 있는지 봐요.'},
+    {id:'move-in',  t:'전입신고 (이사 후 14일 안)', d:'정부24에서 온라인으로도 할 수 있어요. 대항력은 다음 날 0시부터 생겨요.'},
+    {id:'fixed',    t:'확정일자 받기', d:'전입신고와 같이 받으면 보증금 우선변제권이 생겨요.'},
+    {id:'report',   t:'전월세 신고 (계약 후 30일 안)', d:'보증금 6천만 원 초과 또는 월세 30만 원 초과면 신고해요. 신고하면 확정일자도 자동으로 받아져요.',
+      pill: report ? '내 계약은 신고 대상' : '내 계약은 신고 대상 아님', on: report},
+    {id:'photo',    t:'입주 날 집 상태 사진 찍기', d:'나갈 때 원상복구 범위로 다투지 않게 흠집과 얼룩을 남겨 둬요.'},
+  ];
+}
+function renderCheck(){
+  $('check').innerHTML = checklist().map(c=>`
+    <label class="ck ${S.checks[c.id]?'done':''}">
+      <input type="checkbox" id="ck-${c.id}" data-ck="${c.id}" ${S.checks[c.id]?'checked':''}>
+      <div><b>${c.t}${c.pill?`<span class="pill ${c.on?'':'off'}">${c.pill}</span>`:''}</b><span>${c.d}</span></div>
+    </label>`).join('');
+}
+$('check').addEventListener('change', e => {
+  const id = e.target.dataset.ck; if(!id) return;
+  S.checks[id] = e.target.checked; renderCheck(); persist();
+});
+
+/* ───────── 계산 ───────── */
+function update(){
+  const monthly = S.type === 'monthly';
+  document.querySelectorAll('[data-type]').forEach(b => b.setAttribute('aria-pressed', b.dataset.type===S.type));
+  document.querySelectorAll('[data-move]').forEach(b => b.setAttribute('aria-pressed', b.dataset.move===S.move));
+  $('rent-field').hidden = !monthly;
+  $('vat').setAttribute('aria-checked', S.vat);
+  $('ex-chip').hidden = $('ex-note').hidden = !S.example;
+
+  const depWon = S.deposit*1e4, rentWon = monthly ? S.rent*1e4 : 0;
+  const f = brokerFee(S.type, depWon, rentWon);
+  const fee = S.vat ? Math.round(f.fee*1.1) : f.fee;
+  $('fee-big').textContent = won(fee)+'원';
+  $('fee-how').innerHTML = depWon || rentWon ? `
+    <span>거래금액 (${f.formula})</span><b>${won(f.base)}원</b>
+    <span>구간</span><b>${f.row.label}</b>
+    <span>상한요율</span><b>${(f.row.rate*100).toFixed(1)}%</b>
+    ${f.row.cap?`<span>한도액</span><b>${won(f.row.cap)}원${f.capped?' 적용':''}</b>`:''}
+    ${S.vat?`<span>부가세</span><b>${won(fee-f.fee)}원</b>`:''}` : '<span>보증금을 넣어 주세요</span><b></b>';
+
+  const firstRent = monthly && S.firstRent ? rentWon : 0;
+  const amt = $('first-rent-amt'); if(amt) amt.value = monthly ? won(rentWon) : '';
+  const parts = [
+    {c:'fee', label:'중개보수', v:fee},
+    ...S.lines.map(l=>({c:l.c, label:l.id==='move'?MOVE_LABEL[S.move]:(l.label||'기타'), v:l.amount})),
+    ...(firstRent?[{c:'rent', label:'첫 달 월세', v:firstRent}]:[]),
+  ];
+  const total = parts.reduce((a,p)=>a+p.v,0);
+  $('total').textContent = won(total)+'원';
+  $('cash').textContent = won(total + depWon)+'원';
+  const shown = parts.filter(p=>p.v>0).sort((a,b)=>b.v-a.v);
+  $('stack').innerHTML = shown.map(p=>`<i style="--c:var(--c-${p.c});width:${p.v/total*100}%"></i>`).join('');
+  $('legend').innerHTML = shown.length ? shown.map(p=>`
+    <div class="lg" style="--c:var(--c-${p.c})"><span class="sw"></span><span>${esc(p.label)}</span><b>${won(p.v)}원</b><em>${Math.round(p.v/total*100)}%</em></div>`).join('')
+    : '<span class="muted small">금액을 넣으면 항목별 비율이 보여요.</span>';
+  renderCheck();
+  persist();
+}
+
+renderLines();
+update();
+</script>
+</body>
+</html>

@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>하루 한 문장 영어</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=IBM+Plex+Serif:ital,wght@0,500;1,500&display=swap">
+<style>
+/* layout: one phone-width column. Today's sentence sits on a card like a flashcard
+   (English in a serif, meaning revealed below), then a one-blank quiz, then the streak.
+   Same tokens as the 자취 series; the streak uses the lamp amber. */
+:root{
+  --bg:#F6F8F7; --card:#FFFFFF; --ink:#16201E; --sub:#5F6B68; --line:#E1E7E5;
+  --key:#0F8A7C; --key-ink:#FFFFFF; --key-soft:#E2F3F0;
+  --lamp:#E89B1A; --lamp-soft:#FDF1DC;
+  --good:#1F9D55; --good-soft:#E3F5EA; --bad:#D6453D; --bad-soft:#FCE8E6;
+  --display:'Do Hyeon','IBM Plex Sans KR','Apple SD Gothic Neo',sans-serif;
+  --body:'IBM Plex Sans KR','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;
+  --en:'IBM Plex Serif',Georgia,'Times New Roman',serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0F1514; --card:#18211F; --ink:#E8EFED; --sub:#97A5A1; --line:#2A3633;
+  --key:#3CC2B1; --key-ink:#06211D; --key-soft:#14332E;
+  --lamp:#F2B248; --lamp-soft:#3A2D14;
+  --good:#4CC97F; --good-soft:#143424; --bad:#F07A72; --bad-soft:#3D1D1A; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0F1514; --card:#18211F; --ink:#E8EFED; --sub:#97A5A1; --line:#2A3633;
+  --key:#3CC2B1; --key-ink:#06211D; --key-soft:#14332E;
+  --lamp:#F2B248; --lamp-soft:#3A2D14;
+  --good:#4CC97F; --good-soft:#143424; --bad:#F07A72; --bad-soft:#3D1D1A; color-scheme:dark}
+
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{min-height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.6;
+  word-break:keep-all;overflow-wrap:anywhere;-webkit-font-smoothing:antialiased}
+button,a{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer}
+:focus-visible{outline:2px solid var(--key);outline-offset:2px;border-radius:10px}
+.app{max-width:460px;margin:0 auto;display:flex;flex-direction:column;gap:18px;
+  padding-left:max(20px, env(safe-area-inset-left, 0px));padding-right:max(20px, env(safe-area-inset-right, 0px));
+  padding-block:24px 40px}
+.eyebrow{font-size:13px;color:var(--sub);letter-spacing:.02em}
+h1{font-family:var(--display);font-weight:400;font-size:32px;line-height:1.2}
+h2{font-size:15px;font-weight:700}
+.muted{color:var(--sub)}
+.chip{align-self:flex-start;font-size:13px;padding:4px 10px;border-radius:999px;background:var(--key-soft);color:var(--key);font-weight:600}
+
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 16px;display:flex;flex-direction:column}
+.stat b{font-family:var(--display);font-weight:400;font-size:26px;font-variant-numeric:tabular-nums}
+.stat.lamp b{color:var(--lamp)}
+.stat span{font-size:13px;color:var(--sub)}
+.week{display:flex;justify-content:space-between;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.day{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:var(--sub);flex:1}
+.dot{width:30px;height:30px;border-radius:50%;background:var(--bg);border:1px solid var(--line);display:grid;place-items:center;font-size:13px;font-weight:700}
+.dot.on{background:var(--lamp-soft);border-color:var(--lamp);color:var(--lamp)}
+.dot.today{outline:2px solid var(--key);outline-offset:2px}
+
+/* flashcard */
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:24px 20px;display:flex;flex-direction:column;gap:16px}
+.en{font-family:var(--en);font-weight:500;font-size:28px;line-height:1.35;letter-spacing:-.01em;text-wrap:balance}
+.en .blank{display:inline-block;min-width:84px;border-bottom:3px solid var(--key);color:var(--key);text-align:center}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:999px;background:var(--key-soft);color:var(--key);font-weight:600;font-size:14px}
+.meaning{display:flex;flex-direction:column;gap:12px;border-top:1px dashed var(--line);padding-top:16px}
+.ko{font-size:19px;font-weight:600}
+.note{font-size:15px;color:var(--sub)}
+.alt{background:var(--bg);border-radius:12px;padding:10px 14px;font-size:14px;display:flex;flex-direction:column;gap:2px}
+.alt i{font-family:var(--en);font-style:italic;font-size:16px;color:var(--ink)}
+
+.btn{display:block;width:100%;padding:16px;border-radius:14px;font-weight:700;font-size:17px;text-align:center;background:var(--key);color:var(--key-ink);transition:transform .08s}
+.btn:active{transform:scale(.98)}
+.btn.ghost{background:var(--key-soft);color:var(--key)}
+
+.choices{display:flex;flex-direction:column;gap:10px}
+.choice{text-align:left;padding:15px 16px;border-radius:14px;background:var(--card);border:1.5px solid var(--line);font-family:var(--en);font-size:19px;font-weight:500}
+.choice:disabled{cursor:default}
+.choice.right{border-color:var(--good);background:var(--good-soft)}
+.choice.wrong{border-color:var(--bad);background:var(--bad-soft)}
+.choice.dim{opacity:.5}
+.result{border-radius:16px;padding:14px 16px;font-weight:700}
+.result.good{background:var(--good-soft);color:var(--good)}
+.result.bad{background:var(--bad-soft);color:var(--bad)}
+
+.past{display:flex;flex-direction:column;gap:8px}
+.past-item{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:2px}
+.past-item .d{font-size:12px;color:var(--sub)}
+.past-item .e{font-family:var(--en);font-size:16px;font-weight:500}
+.past-item .k{font-size:14px;color:var(--sub)}
+.ad{border:1.5px dashed var(--line);border-radius:14px;padding:18px;text-align:center;font-size:13px;color:var(--sub)}
+.more{display:flex;flex-direction:column;gap:8px}
+.more h2{font-size:14px;color:var(--sub);font-weight:600}
+.more a{display:flex;justify-content:space-between;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;text-decoration:none;font-weight:600}
+.more a span{color:var(--sub);font-weight:500;font-size:14px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main class="app">
+  <header style="display:flex;flex-direction:column;gap:6px">
+    <span class="eyebrow" id="date"></span>
+    <h1>하루 한 문장 영어</h1>
+  </header>
+  <section id="today" style="display:flex;flex-direction:column;gap:16px"></section>
+  <div class="stats">
+    <div class="stat lamp"><b id="streak">0일</b><span>연속 학습</span></div>
+    <div class="stat"><b id="best">0일</b><span>최고 기록</span></div>
+  </div>
+  <div class="week" id="week" aria-label="최근 7일 기록"></div>
+  <!-- 출시할 때 이 자리를 앱인토스 광고(배너)로 바꿔요 -->
+  <div class="ad">광고 자리 (토스에 올릴 때 광고로 바뀌어요)</div>
+  <section class="past" aria-label="지난 문장">
+    <h2>지난 문장</h2>
+    <div id="past" class="past"></div>
+  </section>
+  <nav class="more" aria-label="다른 앱">
+    <h2>자취 시리즈</h2>
+    <a href="../jachwi-quiz/index.html">오늘의 자취 퀴즈 <span>하루 5문제 →</span></a>
+    <a href="../jachwi-type/index.html">나의 자취 유형 테스트 <span>1분 →</span></a>
+    <a href="../unit-price/index.html">뭐가 더 쌀까 <span>단위가격 비교 →</span></a>
+  </nav>
+</main>
+
+<script>
+/* ───────── 문장 은행 ─────────
+   en: 문장, ko: 뜻, n: 언제 쓰는지, alt: 비슷한 표현, b: 퀴즈 빈칸 단어(문장에 그대로 있어야 해요), w: 오답 2개.
+   하루에 한 문장씩 순서대로 돌아가요. 늘리려면 이 배열에 추가하면 돼요. */
+const BANK = [
+  {cat:'카페', en:'Can I get an iced americano, please?', ko:'아이스 아메리카노 한 잔 주세요.', n:'주문할 때 가장 많이 쓰는 말이에요. please만 붙이면 충분히 공손해요.', alt:"I'd like an iced americano.", b:'get', w:['give','make']},
+  {cat:'자취', en:'The sink is clogged.', ko:'싱크대가 막혔어요.', n:'집주인이나 관리실에 수리를 부탁할 때 써요. 변기가 막혔으면 The toilet is clogged.', alt:"The sink won't drain.", b:'clogged', w:['closed','locked']},
+  {cat:'친구', en:'What have you been up to?', ko:'요즘 어떻게 지냈어?', n:'오랜만에 만난 친구에게 근황을 물을 때 써요.', alt:"What's new with you?", b:'up', w:['on','in']},
+  {cat:'직장', en:'Let me get back to you on that.', ko:'그건 확인하고 다시 말씀드릴게요.', n:'바로 답하기 어려운 질문을 받았을 때 시간을 버는 표현이에요.', alt:"I'll check and let you know.", b:'back', w:['over','off']},
+  {cat:'여행', en:'Where can I catch a taxi?', ko:'택시 어디서 탈 수 있어요?', n:'catch는 버스, 기차, 택시를 잡아탈 때 자주 써요.', alt:'Where can I get a taxi?', b:'catch', w:['hold','keep']},
+  {cat:'일상', en:"I'm on my way.", ko:'가는 중이야.', n:'약속 장소로 이동 중일 때 문자로 자주 보내요.', alt:"I'm heading there now.", b:'way', w:['road','path']},
+
+  {cat:'카페', en:'For here or to go?', ko:'드시고 가세요, 가져가세요?', n:'점원이 묻는 말이에요. 가져갈 거면 To go, please.', alt:'Will you be eating here?', b:'go', w:['take','leave']},
+  {cat:'자취', en:'When is the rent due?', ko:'월세 언제까지 내야 해요?', n:'due는 "마감, 내야 하는 날"이라는 뜻이에요. 과제 마감에도 써요.', alt:'When do I need to pay the rent?', b:'due', w:['done','over']},
+  {cat:'친구', en:"It's on me today.", ko:'오늘은 내가 살게.', n:'계산할 때 내가 내겠다는 말이에요.', alt:"I've got this one.", b:'on', w:['in','at']},
+  {cat:'직장', en:"I'm running a bit late.", ko:'조금 늦을 것 같아요.', n:'약속이나 회의에 늦을 때 미리 알리는 말이에요.', alt:"I'll be a few minutes late.", b:'running', w:['walking','going']},
+  {cat:'여행', en:'How long does it take to get there?', ko:'거기까지 얼마나 걸려요?', n:'시간이 걸린다고 할 때는 take를 써요.', alt:"How far is it from here?", b:'take', w:['spend','last']},
+  {cat:'일상', en:'Can you give me a hand?', ko:'좀 도와줄래?', n:'짐 옮기기처럼 손이 필요한 일을 부탁할 때 써요.', alt:'Could you help me out?', b:'hand', w:['arm','finger']},
+
+  {cat:'카페', en:'Could I get that with oat milk?', ko:'귀리 우유로 바꿔 주실 수 있나요?', n:'메뉴 옵션을 바꿀 때 with 뒤에 원하는 걸 붙여요.', alt:'Can you make it with oat milk?', b:'with', w:['by','of']},
+  {cat:'자취', en:'We\'re out of toilet paper.', ko:'휴지 다 떨어졌어.', n:'be out of는 "다 떨어지다"예요. 우유, 계란 무엇이든 붙일 수 있어요.', alt:"We've run out of toilet paper.", b:'out', w:['off','over']},
+  {cat:'친구', en:'Let\'s catch up soon.', ko:'조만간 만나서 얘기하자.', n:'catch up은 못 본 사이의 소식을 나눈다는 뜻이에요. 헤어질 때 자주 해요.', alt:"Let's get together sometime.", b:'catch', w:['keep','hold']},
+  {cat:'직장', en:'Could we push the meeting to 3?', ko:'회의를 3시로 미룰 수 있을까요?', n:'push는 일정을 뒤로 미룰 때, move up은 앞당길 때 써요.', alt:'Can we move the meeting to 3?', b:'push', w:['pull','put']},
+  {cat:'여행', en:'Could you take a picture of us?', ko:'저희 사진 좀 찍어 주실래요?', n:'사진을 찍는다는 take a picture예요. make를 쓰지 않아요.', alt:'Would you mind taking our picture?', b:'take', w:['make','draw']},
+  {cat:'일상', en:'Take your time.', ko:'천천히 해.', n:'상대가 서두르지 않아도 된다고 말해 줄 때 써요.', alt:"There's no rush.", b:'time', w:['hour','times']},
+
+  {cat:'카페', en:'Can I get a refill?', ko:'리필 되나요?', n:'커피나 음료를 다시 채워 달라고 할 때 써요.', alt:'Are refills free?', b:'refill', w:['refund','return']},
+  {cat:'자취', en:"The heater isn't working.", ko:'히터가 안 돼요.', n:'기계가 고장 났을 때는 work를 써요. 보일러, 에어컨 모두 같아요.', alt:'The heater is broken.', b:'working', w:['walking','moving']},
+  {cat:'친구', en:"I can't make it tonight.", ko:'오늘 밤엔 못 갈 것 같아.', n:'make it은 약속에 "갈 수 있다"는 뜻이에요.', alt:"I won't be able to come tonight.", b:'make', w:['take','do']},
+  {cat:'직장', en:"I'll keep you posted.", ko:'진행 상황 계속 알려 줄게요.', n:'일이 진행되는 대로 업데이트하겠다는 말이에요.', alt:"I'll let you know how it goes.", b:'posted', w:['posting','post']},
+  {cat:'여행', en:"I'd like to check in, please.", ko:'체크인하려고요.', n:'호텔 프런트나 공항 카운터에서 써요. 나갈 땐 check out.', alt:'I have a reservation under Kim.', b:'check', w:['come','take']},
+  {cat:'일상', en:'I slept in this morning.', ko:'오늘 아침에 늦잠 잤어.', n:'sleep in은 일부러 늦게까지 자는 느낌이에요. 알람을 못 들었으면 overslept.', alt:'I overslept this morning.', b:'in', w:['on','out']},
+
+  {cat:'카페', en:'Do you have Wi-Fi here?', ko:'여기 와이파이 있어요?', n:'비밀번호는 What\'s the Wi-Fi password? 라고 물어요.', alt:"What's the Wi-Fi password?", b:'have', w:['make','bring']},
+  {cat:'자취', en:'Could you fix the leak?', ko:'물 새는 것 좀 고쳐 주실래요?', n:'leak은 물이나 가스가 새는 것이에요. 천장, 수도 어디든 써요.', alt:'Water is leaking from the ceiling.', b:'fix', w:['fit','fill']},
+  {cat:'친구', en:'Long time no see!', ko:'오랜만이야!', n:'오랜만에 만났을 때 반갑게 하는 인사예요.', alt:"It's been a while!", b:'see', w:['look','watch']},
+  {cat:'직장', en:'Sorry, could you say that again?', ko:'죄송한데 다시 말씀해 주실래요?', n:'잘 못 들었을 때 공손하게 다시 부탁하는 말이에요.', alt:'Sorry, I didn\'t catch that.', b:'again', w:['back','more']},
+  {cat:'여행', en:'Is this seat taken?', ko:'이 자리 주인 있어요?', n:'빈자리처럼 보이는 곳에 앉기 전에 물어봐요.', alt:'Is anyone sitting here?', b:'taken', w:['took','taking']},
+  {cat:'일상', en:"I'm starving.", ko:'배고파 죽겠어.', n:'아주 배고플 때 과장해서 하는 말이에요.', alt:"I'm so hungry.", b:'starving', w:['starve','starves']},
+
+  {cat:'카페', en:"I'll just have a small one.", ko:'작은 걸로 할게요.', n:'사이즈를 고를 때 써요. 큰 건 a large one.', alt:"A small, please.", b:'have', w:['be','do']},
+  {cat:'자취', en:'I need to do the laundry.', ko:'빨래해야 돼.', n:'빨래는 do the laundry, 설거지는 do the dishes예요.', alt:'I have to wash my clothes.', b:'do', w:['make','play']},
+  {cat:'친구', en:'That makes sense.', ko:'그거 일리 있네.', n:'상대 말이 이해되거나 맞는 말일 때 맞장구쳐요.', alt:'I see what you mean.', b:'makes', w:['does','gives']},
+  {cat:'직장', en:"I'll send it over by the end of the day.", ko:'오늘 안으로 보내 드릴게요.', n:'by the end of the day는 "오늘 퇴근 전까지"라는 뜻으로 자주 써요.', alt:"You'll have it by tonight.", b:'end', w:['last','finish']},
+  {cat:'여행', en:"I'm just looking, thanks.", ko:'그냥 구경하는 중이에요.', n:'가게에서 점원이 도와줄까 물을 때 하는 대답이에요.', alt:"I'm just browsing.", b:'looking', w:['seeing','showing']},
+  {cat:'일상', en:"It's freezing outside.", ko:'밖에 엄청 추워.', n:'아주 추울 때 cold 대신 freezing을 써요.', alt:"It's really cold out.", b:'freezing', w:['freeze','froze']},
+
+  {cat:'카페', en:'Could I get the receipt, please?', ko:'영수증 주시겠어요?', n:'계산하고 영수증을 받고 싶을 때 써요.', alt:'Can I have a receipt?', b:'receipt', w:['recipe','record']},
+  {cat:'자취', en:'Can you take out the trash?', ko:'쓰레기 좀 버려 줄래?', n:'쓰레기를 밖에 내다 버린다는 take out the trash예요.', alt:'Could you throw this away?', b:'out', w:['off','up']},
+  {cat:'친구', en:"No worries.", ko:'괜찮아, 신경 쓰지 마.', n:'고맙다거나 미안하다는 말에 가볍게 답할 때 써요.', alt:'No problem.', b:'worries', w:['worry','worried']},
+  {cat:'직장', en:'Do you have a minute?', ko:'잠깐 시간 돼요?', n:'동료에게 말을 걸기 전에 써요.', alt:'Got a sec?', b:'minute', w:['clock','timing']},
+  {cat:'여행', en:'Can I pay by card?', ko:'카드로 계산돼요?', n:'결제 수단을 말할 때 by card, in cash처럼 써요.', alt:'Do you take cards?', b:'by', w:['at','on']},
+  {cat:'일상', en:"I'll pass, thanks.", ko:'난 괜찮아, 고마워.', n:'권유를 부드럽게 거절할 때 써요.', alt:"I'm good, thanks.", b:'pass', w:['past','pause']},
+
+  {cat:'자취', en:'My package hasn\'t arrived yet.', ko:'택배가 아직 안 왔어요.', n:'택배 문의할 때 써요. 택배는 package나 parcel이라고 해요.', alt:"I'm still waiting for my delivery.", b:'arrived', w:['arrive','arriving']},
+  {cat:'친구', en:"I'm down for that.", ko:'나 그거 좋아, 콜!', n:'친구가 뭘 하자고 할 때 좋다고 하는 편한 말이에요.', alt:"Count me in.", b:'down', w:['over','off']},
+  {cat:'직장', en:"I'm off tomorrow.", ko:'저 내일 쉬어요.', n:'일을 쉬는 날을 말할 때 off를 써요. 오늘 쉬면 I\'m off today.', alt:'I have tomorrow off.', b:'off', w:['over','under']},
+  {cat:'여행', en:'Which stop should I get off at?', ko:'어느 정류장에서 내려야 해요?', n:'버스나 지하철에서 내리는 건 get off, 타는 건 get on이에요.', alt:'Where do I get off for the museum?', b:'off', w:['out','down']},
+  {cat:'일상', en:'Sounds good to me.', ko:'난 좋아.', n:'제안에 동의할 때 쓰는 가장 흔한 대답이에요.', alt:'Works for me.', b:'Sounds', w:['Hears','Listens']},
+  {cat:'자취', en:'Is the deposit refundable?', ko:'보증금 돌려받을 수 있어요?', n:'계약하기 전에 꼭 물어볼 말이에요. refundable은 "환불 가능한"이에요.', alt:'Will I get my deposit back?', b:'refundable', w:['refunding','refund']},
+
+  {cat:'친구', en:"You've got this!", ko:'넌 할 수 있어!', n:'시험이나 면접 앞둔 친구를 응원할 때 써요.', alt:"You can do it!", b:'got', w:['get','getting']},
+  {cat:'직장', en:'Thanks for covering for me.', ko:'대신 일해 줘서 고마워요.', n:'cover for는 자리를 비운 사람 대신 일해 준다는 뜻이에요.', alt:'Thanks for filling in for me.', b:'covering', w:['cooking','calling']},
+  {cat:'여행', en:'Could you recommend something local?', ko:'이 지역 음식 추천해 주실래요?', n:'식당에서 그 지역 특색 있는 메뉴를 물을 때 써요.', alt:"What's popular here?", b:'recommend', w:['remember','repeat']},
+  {cat:'일상', en:'Mind if I sit here?', ko:'여기 앉아도 될까요?', n:'Do you mind if...를 줄인 말이에요. 괜찮으면 Not at all, go ahead.', alt:'Can I sit here?', b:'Mind', w:['Matter','Think']},
+  {cat:'자취', en:"I'm moving out next month.", ko:'다음 달에 이사 나가요.', n:'지금 집에서 나가는 건 move out, 새집에 들어가는 건 move in이에요.', alt:"I'm leaving this place next month.", b:'out', w:['off','over']},
+  {cat:'친구', en:"It's not a big deal.", ko:'별일 아니야.', n:'상대가 미안해하거나 걱정할 때 괜찮다고 하는 말이에요.', alt:"Don't worry about it.", b:'deal', w:['matter','case']},
+
+  {cat:'직장', en:"Let's call it a day.", ko:'오늘은 여기까지 하자.', n:'일을 마무리할 때 써요. 밤이면 call it a night.', alt:"Let's wrap it up for today.", b:'day', w:['time','job']},
+  {cat:'여행', en:'My flight got delayed.', ko:'비행기가 지연됐어요.', n:'취소됐으면 My flight got canceled.', alt:'My flight is running late.', b:'delayed', w:['delaying','delay']},
+  {cat:'일상', en:"I think I'm coming down with a cold.", ko:'감기 걸리려나 봐.', n:'come down with는 병에 걸리기 시작할 때 써요.', alt:"I'm not feeling well.", b:'down', w:['up','over']},
+  {cat:'자취', en:'The Wi-Fi keeps cutting out.', ko:'와이파이가 계속 끊겨요.', n:'keep -ing는 "계속 ~하다"예요. 인터넷이 자꾸 끊길 때 써요.', alt:'The internet keeps dropping.', b:'keeps', w:['stays','holds']},
+  {cat:'친구', en:'Just let me know.', ko:'그냥 알려 줘.', n:'정해지면 말해 달라고 할 때 써요.', alt:'Keep me posted.', b:'know', w:['knew','known']},
+  {cat:'일상', en:"Let's split the bill.", ko:'계산 반반 하자.', n:'같이 먹고 나눠 낼 때 써요.', alt:"Let's go Dutch.", b:'split', w:['spit','spin']},
+
+  {cat:'자취', en:'Could you keep it down a little?', ko:'조금만 조용히 해 주실래요?', n:'이웃이나 룸메가 시끄러울 때 공손하게 부탁해요.', alt:"Could you turn the music down?", b:'down', w:['up','off']},
+  {cat:'친구', en:"I'm so done with this.", ko:'이거 진짜 지긋지긋해.', n:'질리거나 지쳤을 때 하는 말이에요.', alt:"I'm sick of this.", b:'done', w:['did','doing']},
+  {cat:'일상', en:"I'll cook tonight.", ko:'오늘 저녁은 내가 할게.', n:'같이 사는 사람에게 저녁을 맡겠다고 할 때 써요.', alt:"Dinner's on me tonight.", b:'cook', w:['cooking','cooked']},
+];
+
+/* ───────── 날짜와 저장 ───────── */
+const pad = n => String(n).padStart(2,'0');
+const keyOf = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const today = new Date(); today.setHours(0,0,0,0);
+const TODAY = keyOf(today);
+const dayIdx = d => Math.floor((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()) - Date.UTC(2026,0,1)) / 864e5);
+const sentenceOf = d => BANK[((dayIdx(d) % BANK.length) + BANK.length) % BANK.length];
+const WEEKDAY = ['일','월','화','수','목','금','토'];
+
+function load(){ try{ return JSON.parse(localStorage.getItem('daily-english')) || {}; }catch(e){ return {}; } }
+function save(){ try{ localStorage.setItem('daily-english', JSON.stringify(store)); }catch(e){} }
+let store = Object.assign({history:{}, streak:0, best:0, last:null}, load());
+function currentStreak(){
+  if(!store.last) return 0;
+  const y = new Date(today); y.setDate(y.getDate()-1);
+  return (store.last === TODAY || store.last === keyOf(y)) ? store.streak : 0;
+}
+
+const esc = s => String(s).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+const canSpeak = 'speechSynthesis' in window && typeof SpeechSynthesisUtterance === 'function';
+function speak(text){
+  try{
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; u.rate = .9;
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+
+/* ───────── 화면 ───────── */
+const S = sentenceOf(today);
+const box = document.getElementById('today');
+document.getElementById('date').textContent = `${today.getMonth()+1}월 ${today.getDate()}일 ${WEEKDAY[today.getDay()]}요일`;
+
+function sentenceCard(showMeaning){
+  return `
+  <div class="card">
+    <span class="chip">${esc(S.cat)}</span>
+    <p class="en" lang="en">${esc(S.en)}</p>
+    <div class="tools">
+      ${canSpeak?`<button class="pill" id="tts">▶ 듣기</button>`:''}
+      ${showMeaning?'':`<button class="pill" id="reveal">뜻 보기</button>`}
+    </div>
+    ${showMeaning?`
+    <div class="meaning">
+      <p class="ko">${esc(S.ko)}</p>
+      <p class="note">${esc(S.n)}</p>
+      <div class="alt"><span class="muted">비슷한 표현</span><i lang="en">${esc(S.alt)}</i></div>
+    </div>`:''}
+  </div>`;
+}
+function bindTTS(){ const t = document.getElementById('tts'); if(t) t.onclick = () => speak(S.en); }
+
+function renderStart(){
+  const done = TODAY in store.history;
+  if(done) return renderDone(store.history[TODAY], false);
+  box.innerHTML = sentenceCard(false);
+  bindTTS();
+  document.getElementById('reveal').onclick = renderMeaning;
+}
+function renderMeaning(){
+  box.innerHTML = sentenceCard(true) + `<button class="btn" id="toQuiz">빈칸 퀴즈 풀기</button>`;
+  bindTTS();
+  document.getElementById('toQuiz').onclick = renderQuiz;
+}
+function renderQuiz(){
+  // 정답 위치는 날짜마다 바뀌어요
+  const opts = [S.b, ...S.w];
+  const shift = dayIdx(today) % 3;
+  const order = opts.slice(shift).concat(opts.slice(0, shift));
+  const blanked = esc(S.en).replace(new RegExp('\\b'+S.b+'\\b'), '<span class="blank">　</span>');
+  box.innerHTML = `
+  <div class="card">
+    <span class="chip">빈칸 채우기</span>
+    <p class="en" lang="en">${blanked}</p>
+    <p class="muted">${esc(S.ko)}</p>
+  </div>
+  <div class="choices">${order.map(o=>`<button class="choice" lang="en" data-o="${esc(o)}">${esc(o)}</button>`).join('')}</div>
+  <div id="after"></div>`;
+  document.querySelectorAll('.choice').forEach(btn => btn.onclick = () => {
+    const ok = btn.dataset.o === S.b;
+    document.querySelectorAll('.choice').forEach(b => {
+      b.disabled = true;
+      if(b.dataset.o === S.b) b.classList.add('right'); else if(b === btn) b.classList.add('wrong'); else b.classList.add('dim');
+    });
+    document.querySelector('.blank').textContent = S.b;
+    finishToday(ok);
+    document.getElementById('after').innerHTML = `
+      <div class="result ${ok?'good':'bad'}">${ok?'정답이에요!':'아쉬워요. 정답은 '+esc(S.b)+'예요'}</div>
+      <div style="height:12px"></div>
+      <button class="btn" id="toDone">오늘 학습 완료</button>`;
+    const n = document.getElementById('toDone');
+    n.onclick = () => { renderDone(ok, true); window.scrollTo({top:0}); };
+    n.scrollIntoView({behavior:'smooth', block:'nearest'});
+  });
+}
+function finishToday(ok){
+  if(TODAY in store.history) return;
+  const streak = currentStreak();
+  store.streak = store.last === TODAY ? streak : streak + 1;
+  store.best = Math.max(store.best, store.streak);
+  store.last = TODAY;
+  store.history[TODAY] = ok ? 1 : 0;
+  save(); renderStats();
+}
+function renderDone(ok, fresh){
+  box.innerHTML = sentenceCard(true) + `
+    <div class="result ${ok?'good':'bad'}">${fresh?'':'오늘 문장은 이미 공부했어요. '}${ok?'퀴즈도 맞혔어요.':'퀴즈는 내일 다시 도전해요.'} 내일 새 문장이 열려요.</div>`;
+  bindTTS();
+}
+
+function renderStats(){
+  const s = currentStreak();
+  document.getElementById('streak').textContent = s+'일';
+  document.getElementById('best').textContent = store.best+'일';
+  let html = '';
+  for(let i=6;i>=0;i--){
+    const d = new Date(today); d.setDate(d.getDate()-i);
+    const k = keyOf(d), played = k in store.history;
+    html += `<div class="day"><div class="dot ${played?'on':''} ${i===0?'today':''}">${played?'✓':''}</div>${i===0?'오늘':WEEKDAY[d.getDay()]}</div>`;
+  }
+  document.getElementById('week').innerHTML = html;
+}
+function renderPast(){
+  let html = '';
+  for(let i=1;i<=7;i++){
+    const d = new Date(today); d.setDate(d.getDate()-i);
+    const s = sentenceOf(d);
+    html += `<div class="past-item"><span class="d">${d.getMonth()+1}월 ${d.getDate()}일${keyOf(d) in store.history?' · 공부함':''}</span><span class="e" lang="en">${esc(s.en)}</span><span class="k">${esc(s.ko)}</span></div>`;
+  }
+  document.getElementById('past').innerHTML = html;
+}
+
+renderStart(); renderStats(); renderPast();
+</script>
+</body>
+</html>

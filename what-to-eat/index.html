@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>오늘 뭐 먹지</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<style>
+/* layout: one phone-width column. Ingredient chips on top (what's in my fridge),
+   recipe cards below sorted by how few things are missing. Same tokens as the
+   자취 series; "ready to cook" uses a fresh green, the random pick uses the tag yellow. */
+:root{
+  --bg:#F6F8F7; --card:#FFFFFF; --ink:#16201E; --sub:#5F6B68; --line:#E1E7E5; --field:#F1F4F3;
+  --key:#0F8A7C; --key-ink:#FFFFFF; --key-soft:#E2F3F0;
+  --tag:#FFD23F; --tag-ink:#2A2300; --tag-soft:#FFF6D1;
+  --miss:#B5522B; --miss-soft:#FBEBE3;
+  --display:'Do Hyeon','IBM Plex Sans KR','Apple SD Gothic Neo',sans-serif;
+  --body:'IBM Plex Sans KR','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0F1514; --card:#18211F; --ink:#E8EFED; --sub:#97A5A1; --line:#2A3633; --field:#212B29;
+  --key:#3CC2B1; --key-ink:#06211D; --key-soft:#14332E;
+  --tag:#F5C842; --tag-ink:#231C00; --tag-soft:#3A3214;
+  --miss:#EE9670; --miss-soft:#3A2218; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0F1514; --card:#18211F; --ink:#E8EFED; --sub:#97A5A1; --line:#2A3633; --field:#212B29;
+  --key:#3CC2B1; --key-ink:#06211D; --key-soft:#14332E;
+  --tag:#F5C842; --tag-ink:#231C00; --tag-soft:#3A3214;
+  --miss:#EE9670; --miss-soft:#3A2218; color-scheme:dark}
+
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{min-height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.55;
+  word-break:keep-all;overflow-wrap:anywhere;-webkit-font-smoothing:antialiased}
+button,input,a{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer}
+:focus-visible{outline:2px solid var(--key);outline-offset:2px;border-radius:10px}
+.app{max-width:460px;margin:0 auto;display:flex;flex-direction:column;gap:16px;
+  padding-left:max(20px, env(safe-area-inset-left, 0px));padding-right:max(20px, env(safe-area-inset-right, 0px));
+  padding-block:24px 40px}
+header{display:flex;flex-direction:column;gap:6px}
+h1{font-family:var(--display);font-weight:400;font-size:34px;line-height:1.2}
+h2{font-size:15px;font-weight:700}
+.muted{color:var(--sub)}
+.example{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--key-soft);border-radius:12px;padding:10px 14px;font-size:14px}
+.example b{color:var(--key)}
+.example button{font-weight:700;color:var(--key);white-space:nowrap}
+
+/* fridge */
+.fridge{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:14px}
+.fridge-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.fridge-head span{font-size:13px;color:var(--sub)}
+.group{display:flex;flex-direction:column;gap:8px}
+.group h3{font-size:12px;color:var(--sub);font-weight:600;letter-spacing:.02em}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:7px 12px;border-radius:999px;background:var(--field);font-size:14px;font-weight:600;color:var(--sub);border:1.5px solid transparent}
+.chip[aria-pressed="true"]{background:var(--key-soft);color:var(--key);border-color:var(--key)}
+.pantry{font-size:13px;color:var(--sub)}
+
+/* controls */
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.filter{padding:8px 14px;border-radius:999px;border:1.5px solid var(--line);font-size:14px;font-weight:600;color:var(--sub);background:var(--card)}
+.filter[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn{display:block;width:100%;padding:16px;border-radius:14px;font-weight:700;font-size:17px;text-align:center;text-decoration:none;
+  background:var(--key);color:var(--key-ink);transition:transform .08s}
+.btn:active{transform:scale(.98)}
+.btn.ghost{background:var(--key-soft);color:var(--key)}
+.btn.tag{background:var(--tag);color:var(--tag-ink)}
+
+/* recipe list */
+.list{display:flex;flex-direction:column;gap:10px}
+.section-label{font-size:13px;color:var(--sub);font-weight:600;padding-top:4px}
+.recipe{width:100%;text-align:left;background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+.recipe:hover{border-color:var(--key)}
+.recipe .top{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.recipe .title{font-family:var(--display);font-size:22px;line-height:1.25}
+.recipe .meta{font-size:13px;color:var(--sub);white-space:nowrap;font-variant-numeric:tabular-nums}
+.status{align-self:flex-start;font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px}
+.status.ready{background:var(--key-soft);color:var(--key)}
+.status.need{background:var(--miss-soft);color:var(--miss)}
+.empty{background:var(--card);border:1px dashed var(--line);border-radius:16px;padding:20px;text-align:center;color:var(--sub)}
+.more-btn{padding:12px;border-radius:12px;color:var(--sub);font-weight:600;border:1.5px dashed var(--line)}
+
+/* detail */
+.back{align-self:flex-start;font-size:15px;color:var(--sub);padding:4px 0}
+.detail-head{display:flex;flex-direction:column;gap:8px}
+.detail-head h1{font-size:36px}
+.facts{display:flex;gap:8px;flex-wrap:wrap}
+.fact{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:14px;font-weight:600}
+.block{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.ing{display:flex;flex-wrap:wrap;gap:6px}
+.ing span{font-size:14px;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--key-soft);color:var(--key)}
+.ing span.no{background:var(--miss-soft);color:var(--miss)}
+.ing span.opt{background:var(--field);color:var(--sub)}
+.steps{list-style:none;counter-reset:s;display:flex;flex-direction:column;gap:12px}
+.steps li{counter-increment:s;display:grid;grid-template-columns:28px 1fr;gap:10px;align-items:start}
+.steps li::before{content:counter(s);width:28px;height:28px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-size:14px;font-weight:700}
+.tip{font-size:14px;background:var(--tag-soft);border-radius:12px;padding:12px 14px}
+.picked{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;background:var(--tag);color:var(--tag-ink);border-radius:18px;padding:22px 16px}
+.picked .roll{font-family:var(--display);font-size:32px;line-height:1.2;min-height:1.2em}
+
+.ad{border:1.5px dashed var(--line);border-radius:14px;padding:18px;text-align:center;font-size:13px;color:var(--sub)}
+.series{display:flex;flex-direction:column;gap:8px}
+.series h2{font-size:14px;color:var(--sub);font-weight:600}
+.series a{display:flex;justify-content:space-between;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;text-decoration:none;font-weight:600}
+.series a span{color:var(--sub);font-weight:500;font-size:14px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main class="app" id="app"></main>
+
+<script>
+/* ───────── 재료 ─────────
+   간장, 고추장, 설탕, 소금, 후추, 식용유, 참기름, 케첩, 마요네즈는 집에 있다고 보고 따로 고르지 않아요. */
+const GROUPS = [
+  {name:'밥·면·빵', items:['밥','라면','식빵','떡','냉동만두','부침가루','김']},
+  {name:'단백질', items:['계란','두부','참치캔','스팸','소시지','어묵']},
+  {name:'채소·김치', items:['김치','양파','대파','감자','콩나물','애호박','양배추']},
+  {name:'유제품', items:['치즈','우유','버터']},
+];
+
+/* ───────── 레시피 ─────────
+   need: 꼭 있어야 하는 재료, nice: 있으면 더 맛있는 재료, tool: 프라이팬 / 냄비 / 전자레인지 / 불 없이 */
+const RECIPES = [
+  {name:'간장계란밥', need:['밥','계란'], nice:['김','대파'], min:5, level:'쉬움', tool:'프라이팬',
+   steps:['계란을 기름 두른 팬에 반숙으로 부쳐요.','따뜻한 밥 위에 계란을 올려요.','간장 1숟갈, 참기름 1숟갈을 두르고 비벼요.','김을 부숴 올리면 더 맛있어요.']},
+  {name:'전자레인지 계란찜', need:['계란'], nice:['대파'], min:5, level:'쉬움', tool:'전자레인지',
+   steps:['전자레인지용 그릇에 계란 2개와 물(계란과 같은 양), 소금 한 꼬집을 넣고 잘 풀어요.','뚜껑을 살짝 덮거나 구멍 낸 랩을 씌워요.','1분 30초 돌린 뒤 한 번 저어요.','30초씩 더 돌리며 가운데까지 익었는지 확인해요.'],
+   tip:'계란은 껍데기째 돌리면 터질 수 있어요. 꼭 풀어서 돌려요.'},
+  {name:'김치볶음밥', need:['밥','김치'], nice:['스팸','계란','대파'], min:15, level:'쉬움', tool:'프라이팬',
+   steps:['대파와 김치를 잘게 썰어요. 스팸이 있으면 깍둑썰기해요.','기름 두른 팬에 대파를 볶다가 김치, 스팸을 넣고 3분 볶아요.','밥을 넣고 고추장 반 숟갈, 설탕 조금을 넣어 골고루 볶아요.','불을 끄고 참기름을 두른 뒤 계란후라이를 올려요.']},
+  {name:'참치마요덮밥', need:['밥','참치캔'], nice:['김','양파'], min:5, level:'쉬움', tool:'전자레인지',
+   steps:['참치캔 기름을 따라 버려요.','참치에 마요네즈 2숟갈, 간장 조금을 섞어요.','따뜻하게 데운 밥 위에 올려요.','김을 부숴 뿌리고, 양파가 있으면 얇게 썰어 곁들여요.']},
+  {name:'스팸마요덮밥', need:['밥','스팸','계란'], nice:['김','양파'], min:15, level:'쉬움', tool:'프라이팬',
+   steps:['스팸을 깍둑썰기해 팬에 노릇하게 구워요.','계란은 스크램블로 익혀요.','간장 1숟갈, 설탕 반 숟갈, 물 1숟갈을 팬에 졸여 소스를 만들어요.','밥 위에 계란, 스팸, 소스, 마요네즈 순서로 올려요.']},
+  {name:'김치찌개', need:['김치'], nice:['참치캔','스팸','두부','양파','대파'], min:20, level:'보통', tool:'냄비',
+   steps:['냄비에 기름을 두르고 김치를 3분 볶아요.','물 2컵(400ml)을 붓고 끓여요.','참치나 스팸, 양파를 넣고 중불로 10분 끓여요.','두부와 대파를 넣고 3분 더 끓이고 간을 봐요.']},
+  {name:'간단 부대찌개', need:['라면','스팸','김치'], nice:['소시지','치즈','대파','두부'], min:20, level:'보통', tool:'냄비',
+   steps:['냄비에 김치, 스팸, 소시지를 둘러 담아요.','물 3컵(600ml)과 라면 스프 반 개, 고추장 반 숟갈을 넣고 끓여요.','끓으면 라면 사리를 넣고 3분 더 끓여요.','불 끄기 직전 치즈와 대파를 올려요.']},
+  {name:'치즈라면', need:['라면','치즈'], nice:['계란','대파'], min:7, level:'쉬움', tool:'냄비',
+   steps:['물 550ml를 끓여요.','면과 스프를 넣고 봉지에 적힌 시간만큼 끓여요.','계란을 넣고 1분 더 끓여요.','그릇에 옮긴 뒤 치즈를 올려 녹여요.']},
+  {name:'라볶이', need:['라면','떡'], nice:['어묵','대파','계란'], min:15, level:'쉬움', tool:'냄비',
+   steps:['물 2컵에 고추장 2숟갈, 설탕 1숟갈, 간장 반 숟갈을 풀어 끓여요.','떡과 어묵을 넣고 5분 끓여요.','라면 사리를 넣고 2~3분 졸여요.','대파를 넣고, 삶은 계란이 있으면 올려요.']},
+  {name:'떡볶이', need:['떡'], nice:['어묵','대파','계란'], min:15, level:'쉬움', tool:'냄비',
+   steps:['떡이 딱딱하면 물에 10분 불려요.','물 1컵 반에 고추장 2숟갈, 설탕 1숟갈 반, 간장 반 숟갈을 풀어 끓여요.','떡과 어묵을 넣고 저어가며 7분 졸여요.','대파를 넣고 1분 더 끓여요.']},
+  {name:'어묵탕', need:['어묵'], nice:['대파','양파'], min:15, level:'쉬움', tool:'냄비',
+   steps:['물 3컵에 양파를 넣고 끓여요.','어묵을 먹기 좋게 잘라 넣어요.','간장 1숟갈, 소금 조금으로 간하고 5분 끓여요.','대파를 넣고 마무리해요.']},
+  {name:'두부부침', need:['두부'], nice:['대파'], min:15, level:'쉬움', tool:'프라이팬',
+   steps:['두부를 1cm 두께로 썰어 키친타월로 물기를 빼요.','소금을 살짝 뿌려요.','기름 두른 팬에 앞뒤로 노릇하게 구워요.','간장 2숟갈, 참기름, 다진 대파를 섞은 양념장에 찍어 먹어요.']},
+  {name:'두부조림', need:['두부'], nice:['양파','대파'], min:20, level:'보통', tool:'프라이팬',
+   steps:['두부를 썰어 팬에 노릇하게 구워요.','간장 2숟갈, 설탕 1숟갈, 고추장 반 숟갈, 물 반 컵을 섞어요.','양파를 깔고 두부를 올린 뒤 양념을 부어요.','중약불에서 양념이 자작해질 때까지 졸여요.']},
+  {name:'계란말이', need:['계란'], nice:['대파','양파','치즈'], min:10, level:'보통', tool:'프라이팬',
+   steps:['계란 3개에 소금 한 꼬집, 다진 대파와 양파를 넣고 풀어요.','약불로 달군 팬에 기름을 얇게 바르고 계란물 절반을 부어요.','반쯤 익으면 끝에서부터 돌돌 말아요.','남은 계란물을 붓고 이어서 말아요.']},
+  {name:'감자볶음', need:['감자'], nice:['양파','소시지'], min:15, level:'쉬움', tool:'프라이팬',
+   steps:['감자를 얇게 채 썰어 찬물에 헹궈 전분을 빼요.','기름 두른 팬에 감자를 넣고 중불로 볶아요.','양파와 소시지를 넣고 감자가 투명해질 때까지 볶아요.','소금, 후추로 간해요.']},
+  {name:'전자레인지 버터감자', need:['감자'], nice:['버터','치즈'], min:10, level:'쉬움', tool:'전자레인지',
+   steps:['감자를 깨끗이 씻고 포크로 여러 군데 구멍을 내요.','젖은 키친타월로 감싸 전자레인지용 그릇에 담아요.','5~7분 돌리고, 젓가락이 쑥 들어가는지 확인해요.','십자로 칼집을 내고 버터나 치즈를 올려요.'],
+   tip:'갓 꺼낸 감자는 아주 뜨거워요. 행주로 잡아요.'},
+  {name:'소시지야채볶음', need:['소시지'], nice:['양파','양배추'], min:15, level:'쉬움', tool:'프라이팬',
+   steps:['소시지에 칼집을 내고 양파, 양배추를 썰어요.','기름 두른 팬에 채소를 먼저 볶아요.','소시지를 넣고 2분 볶아요.','케첩 2숟갈, 설탕 조금을 넣고 섞어요.']},
+  {name:'애호박전', need:['애호박','계란'], nice:['부침가루'], min:15, level:'쉬움', tool:'프라이팬',
+   steps:['애호박을 0.5cm 두께로 썰어 소금을 살짝 뿌려요.','부침가루가 있으면 앞뒤로 묻혀요.','풀어 둔 계란물을 입혀요.','기름 두른 팬에 중약불로 앞뒤 노릇하게 부쳐요.']},
+  {name:'애호박볶음', need:['애호박'], nice:['양파','대파'], min:10, level:'쉬움', tool:'프라이팬',
+   steps:['애호박을 반달 모양으로 썰어요.','기름 두른 팬에 양파와 함께 볶아요.','소금으로 간하고 숨이 죽을 때까지 볶아요.','대파와 참기름을 넣고 마무리해요.']},
+  {name:'콩나물국', need:['콩나물'], nice:['대파'], min:15, level:'쉬움', tool:'냄비',
+   steps:['콩나물을 물에 헹궈요.','물 4컵에 콩나물을 넣고 뚜껑을 닫은 채 5분 끓여요.','소금과 간장 조금으로 간해요.','대파를 넣고 1분 더 끓여요.'],
+   tip:'끓는 중간에 뚜껑을 열었다 닫으면 비린내가 날 수 있어요. 처음부터 닫거나 처음부터 열고 끓여요.'},
+  {name:'콩나물무침', need:['콩나물'], nice:['대파'], min:10, level:'쉬움', tool:'냄비',
+   steps:['끓는 물에 소금을 조금 넣고 콩나물을 3~4분 데쳐요.','찬물에 헹궈 물기를 꼭 짜요.','소금, 참기름, 다진 대파를 넣고 무쳐요.']},
+  {name:'프렌치토스트', need:['식빵','계란','우유'], nice:['버터'], min:10, level:'쉬움', tool:'프라이팬',
+   steps:['계란 1개, 우유 3숟갈, 설탕 조금을 섞어요.','식빵을 계란물에 앞뒤로 적셔요.','버터나 기름을 두른 팬에 중약불로 앞뒤를 구워요.','설탕을 뿌리거나 그대로 먹어요.']},
+  {name:'에그토스트', need:['식빵','계란'], nice:['치즈','양배추'], min:10, level:'쉬움', tool:'프라이팬',
+   steps:['양배추를 채 썰어 계란과 섞고 소금을 조금 넣어요.','팬에 계란물을 식빵 크기로 부쳐요.','식빵을 팬에 구워요.','식빵 사이에 계란, 치즈, 케첩과 설탕 조금을 넣어요.']},
+  {name:'치즈토스트', need:['식빵','치즈'], nice:['버터','스팸'], min:7, level:'쉬움', tool:'프라이팬',
+   steps:['식빵 사이에 치즈를 넣어요. 스팸을 구워 넣어도 좋아요.','버터를 두른 팬에 약불로 올려요.','뒤집개로 눌러가며 앞뒤로 노릇하게 구워요.','치즈가 녹으면 반으로 잘라요.']},
+  {name:'군만두', need:['냉동만두'], nice:[], min:10, level:'쉬움', tool:'프라이팬',
+   steps:['팬에 기름을 넉넉히 두르고 만두를 올려요.','중불에서 아랫면을 노릇하게 구워요.','물 3숟갈을 넣고 뚜껑을 덮어 2~3분 쪄요.','뚜껑을 열고 물기가 날아갈 때까지 구워요.']},
+  {name:'만둣국', need:['냉동만두'], nice:['계란','대파','떡'], min:15, level:'쉬움', tool:'냄비',
+   steps:['물 3컵을 끓이고 간장 1숟갈, 소금으로 간해요.','만두(와 떡)를 넣고 만두가 떠오를 때까지 끓여요.','계란을 풀어 둘러 넣어요.','대파를 넣고 1분 더 끓여요.']},
+  {name:'전자레인지 만두', need:['냉동만두'], nice:[], min:5, level:'쉬움', tool:'전자레인지',
+   steps:['전자레인지용 접시에 만두를 겹치지 않게 놓아요.','물을 몇 방울 뿌리고 뚜껑을 덮어요.','봉지에 적힌 시간만큼 돌려요.','간장에 식초를 조금 섞어 찍어 먹어요.']},
+  {name:'떡국', need:['떡'], nice:['계란','대파','냉동만두'], min:15, level:'쉬움', tool:'냄비',
+   steps:['떡을 물에 10분 불려요.','물 3컵을 끓이고 간장 1숟갈, 소금으로 간해요.','떡을 넣고 떡이 떠오를 때까지 끓여요.','계란을 풀어 넣고 대파로 마무리해요.']},
+  {name:'두부김치', need:['두부','김치'], nice:['스팸','양파'], min:15, level:'쉬움', tool:'냄비',
+   steps:['두부를 끓는 물에 3분 데쳐 썰어요.','팬에 김치와 양파, 스팸을 넣고 볶아요.','설탕 반 숟갈, 참기름을 넣고 마무리해요.','접시에 두부를 두르고 가운데 볶음김치를 올려요.']},
+  {name:'참치주먹밥', need:['밥','참치캔'], nice:['김'], min:10, level:'쉬움', tool:'불 없이',
+   steps:['참치 기름을 빼고 마요네즈 1숟갈과 섞어요.','밥에 소금 한 꼬집과 참기름을 넣고 섞어요.','손에 물을 묻히고 밥에 참치를 넣어 동그랗게 뭉쳐요.','김으로 감싸요.']},
+  {name:'계란국', need:['계란'], nice:['대파'], min:10, level:'쉬움', tool:'냄비',
+   steps:['물 3컵을 끓이고 간장 1숟갈, 소금으로 간해요.','계란을 잘 풀어요.','끓는 국물에 계란을 천천히 둘러 붓고 젓지 말고 30초 기다려요.','대파를 넣고 불을 꺼요.']},
+  {name:'크림떡볶이', need:['떡','우유'], nice:['소시지','양파','치즈'], min:15, level:'보통', tool:'프라이팬',
+   steps:['팬에 양파와 소시지를 볶아요.','우유 1컵 반과 떡을 넣고 약불로 저어가며 끓여요.','소금 조금으로 간하고 걸쭉해질 때까지 졸여요.','치즈를 넣어 녹이고 후추를 뿌려요.'],
+   tip:'우유는 센불에 끓으면 넘치기 쉬워요. 약불에서 저어 주세요.'},
+  {name:'간단 오므라이스', need:['밥','계란'], nice:['양파','소시지'], min:20, level:'보통', tool:'프라이팬',
+   steps:['양파와 소시지를 잘게 썰어 볶아요.','밥과 케첩 2숟갈을 넣고 볶아 접시에 담아요.','계란 2개를 풀어 팬에 얇게 부쳐요.','볶음밥 위에 계란을 덮고 케첩을 뿌려요.']},
+  {name:'계란양파덮밥', need:['밥','계란','양파'], nice:['대파'], min:15, level:'쉬움', tool:'프라이팬',
+   steps:['물 반 컵에 간장 2숟갈, 설탕 1숟갈을 섞어 팬에 끓여요.','얇게 썬 양파를 넣고 숨이 죽을 때까지 졸여요.','풀어 둔 계란을 둘러 붓고 뚜껑을 덮어 반숙으로 익혀요.','밥 위에 올리고 대파를 뿌려요.']},
+  {name:'스팸구이 정식', need:['스팸','밥'], nice:['계란','김','김치'], min:10, level:'쉬움', tool:'프라이팬',
+   steps:['스팸을 0.7cm 두께로 썰어요.','기름 없이 팬에 앞뒤로 노릇하게 구워요.','같은 팬에 계란후라이를 해요.','밥, 김, 김치와 같이 차려요.']},
+  {name:'어묵볶음', need:['어묵'], nice:['양파','대파'], min:10, level:'쉬움', tool:'프라이팬',
+   steps:['어묵을 길게 썰어 뜨거운 물에 한 번 헹궈요.','기름 두른 팬에 양파와 어묵을 볶아요.','간장 1숟갈, 설탕 반 숟갈, 물 2숟갈을 넣고 졸여요.','대파와 참기름으로 마무리해요.']},
+  {name:'양배추 계란볶음', need:['양배추','계란'], nice:['소시지'], min:10, level:'쉬움', tool:'프라이팬',
+   steps:['양배추를 한입 크기로 썰어요.','계란을 스크램블로 익혀 덜어 둬요.','같은 팬에 양배추를 숨이 죽을 때까지 볶아요.','계란을 다시 넣고 소금, 간장 조금으로 간해요.']},
+  {name:'계란비빔밥', need:['밥','계란'], nice:['김치','콩나물','김','애호박'], min:10, level:'쉬움', tool:'프라이팬',
+   steps:['있는 채소를 볶거나 데쳐서 준비해요.','계란후라이를 해요.','밥 위에 채소와 계란을 올려요.','고추장 1숟갈, 참기름을 넣고 비벼요.']},
+  {name:'김치전', need:['김치','부침가루'], nice:['양파','스팸'], min:15, level:'보통', tool:'프라이팬',
+   steps:['김치를 잘게 썰어요.','부침가루 1컵에 물 2/3컵, 김치 국물 조금을 넣고 반죽해요.','김치와 양파를 넣고 섞어요.','기름을 넉넉히 두른 팬에 얇게 펴서 앞뒤로 바삭하게 부쳐요.']},
+  {name:'감자수프', need:['감자','우유'], nice:['양파','버터'], min:25, level:'보통', tool:'냄비',
+   steps:['감자와 양파를 얇게 썰어요.','버터를 녹인 냄비에 양파를 볶다가 감자와 물 1컵을 넣고 감자가 익을 때까지 끓여요.','숟가락이나 포크로 감자를 곱게 으깨요.','우유 1컵을 넣고 약불로 저어가며 데우고 소금, 후추로 간해요.']},
+  {name:'콩나물라면', need:['라면','콩나물'], nice:['대파','계란'], min:7, level:'쉬움', tool:'냄비',
+   steps:['물 550ml를 끓여요.','면, 스프, 콩나물을 함께 넣어요.','봉지에 적힌 시간만큼 끓여요.','대파와 계란을 넣고 마무리해요.']},
+  {name:'김치참치덮밥', need:['밥','김치','참치캔'], nice:['양파','계란'], min:10, level:'쉬움', tool:'프라이팬',
+   steps:['김치를 잘게 썰어 기름 두른 팬에 볶아요.','기름 뺀 참치와 양파를 넣고 2분 더 볶아요.','설탕 반 숟갈과 참기름으로 맛을 맞춰요.','밥 위에 올리고 계란후라이를 곁들여요.']},
+];
+
+const EXAMPLE = ['밥','계란','김치','대파'];
+const SAVE_KEY = 'what-to-eat';
+let state;
+try{ state = JSON.parse(localStorage.getItem(SAVE_KEY)); }catch(e){}
+if(!state || !Array.isArray(state.have)) state = {have:[...EXAMPLE], example:true, quick:false, noFire:false};
+function persist(){ try{ localStorage.setItem(SAVE_KEY, JSON.stringify(state)); }catch(e){} }
+
+const app = document.getElementById('app');
+const esc = s => String(s).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+let showAll = false;
+
+function evaluate(r){
+  const have = new Set(state.have);
+  const missing = r.need.filter(x=>!have.has(x));
+  const niceHave = r.nice.filter(x=>have.has(x)).length;
+  return {r, missing, niceHave};
+}
+function filtered(){
+  return RECIPES
+    .filter(r => !state.quick || r.min <= 15)
+    .filter(r => !state.noFire || r.tool === '전자레인지' || r.tool === '불 없이')
+    .map(evaluate)
+    .sort((a,b)=> a.missing.length - b.missing.length || b.niceHave - a.niceHave || a.r.min - b.r.min);
+}
+const statusText = m => m.length === 0 ? '재료 다 있어요' : `${m.join(', ')}만 있으면 돼요`;
+
+function card(x){
+  const i = RECIPES.indexOf(x.r);
+  return `<button class="recipe" data-i="${i}">
+    <span class="top"><span class="title">${esc(x.r.name)}</span><span class="meta">${x.r.min}분 · ${x.r.tool}</span></span>
+    <span class="status ${x.missing.length?'need':'ready'}">${esc(statusText(x.missing))}</span>
+  </button>`;
+}
+
+function renderHome(){
+  const list = filtered();
+  const ready = list.filter(x=>x.missing.length===0);
+  const oneMissing = list.filter(x=>x.missing.length===1);
+  // 목록이 너무 길어지지 않게 '하나만 더'는 6개까지 먼저 보여주고 나머지는 접어 둬요.
+  const almost = showAll ? oneMissing : oneMissing.slice(0,6);
+  const rest = [...(showAll ? [] : oneMissing.slice(6)), ...list.filter(x=>x.missing.length>=2)];
+  let listHtml = '';
+  if(ready.length) listHtml += `<div class="section-label">지금 바로 만들 수 있어요 · ${ready.length}개</div>${ready.map(card).join('')}`;
+  if(almost.length) listHtml += `<div class="section-label">재료 하나만 더 있으면 · ${oneMissing.length}개</div>${almost.map(card).join('')}`;
+  if(!ready.length && !almost.length) listHtml += `<div class="empty">고른 재료로 바로 만들 수 있는 메뉴가 없어요. 재료를 더 골라 보세요.</div>`;
+  if(rest.length) listHtml += showAll
+    ? `<div class="section-label">장 보면 만들 수 있어요 · ${rest.length}개</div>${rest.map(card).join('')}`
+    : `<button class="more-btn" id="more">메뉴 ${rest.length}개 더 보기</button>`;
+
+  app.innerHTML = `
+  <header>
+    <h1>오늘 뭐 먹지</h1>
+    <p class="muted">냉장고에 있는 재료를 고르면, 지금 만들 수 있는 자취 한 끼를 찾아드려요.</p>
+  </header>
+  ${state.example?`<div class="example"><span><b>예시</b> 밥, 계란, 김치, 대파가 있다고 가정했어요</span><button id="clear">비우고 고르기</button></div>`:''}
+  <section class="fridge" aria-label="내 재료">
+    <div class="fridge-head"><h2>내 냉장고</h2><span>${state.have.length}개 골랐어요</span></div>
+    ${GROUPS.map(g=>`<div class="group"><h3>${g.name}</h3><div class="chips">
+      ${g.items.map(it=>`<button class="chip" data-ing="${it}" aria-pressed="${state.have.includes(it)}">${it}</button>`).join('')}
+    </div></div>`).join('')}
+    <p class="pantry">간장, 고추장, 설탕, 소금, 식용유, 참기름, 케첩, 마요네즈는 있다고 보고 계산해요.</p>
+  </section>
+  <div class="controls" role="group" aria-label="조건">
+    <button class="filter" id="f-quick" aria-pressed="${state.quick}">15분 이내</button>
+    <button class="filter" id="f-fire" aria-pressed="${state.noFire}">불 안 쓰고 (전자레인지)</button>
+  </div>
+  <button class="btn tag" id="random">고민될 땐 랜덤</button>
+  <section class="list" aria-label="추천 메뉴">${listHtml}</section>
+  <!-- 출시할 때 이 자리를 앱인토스 광고(배너)로 바꿔요 -->
+  <div class="ad">광고 자리 (토스에 올릴 때 광고로 바뀌어요)</div>
+  <nav class="series" aria-label="다른 앱">
+    <h2>자취 시리즈</h2>
+    <a href="../unit-price/index.html">뭐가 더 쌀까 <span>장볼 때 →</span></a>
+    <a href="../jachwi-quiz/index.html">오늘의 자취 퀴즈 <span>하루 5문제 →</span></a>
+    <a href="../jachwi-type/index.html">나의 자취 유형 테스트 <span>1분 →</span></a>
+  </nav>`;
+  persist();
+}
+
+function renderDetail(i, picked){
+  const x = evaluate(RECIPES[i]), r = x.r, have = new Set(state.have);
+  app.innerHTML = `
+  <button class="back" id="back">← 목록으로</button>
+  ${picked?`<div class="picked"><span>오늘은 이거 어때요?</span><div class="roll" id="roll">${esc(r.name)}</div></div>`:''}
+  <div class="detail-head">
+    ${picked?'':`<h1>${esc(r.name)}</h1>`}
+    <span class="status ${x.missing.length?'need':'ready'}">${esc(statusText(x.missing))}</span>
+    <div class="facts"><span class="fact">${r.min}분</span><span class="fact">${r.level}</span><span class="fact">${r.tool}</span></div>
+  </div>
+  <div class="block"><h2>필요한 재료</h2>
+    <div class="ing">${r.need.map(n=>`<span class="${have.has(n)?'':'no'}">${have.has(n)?'':'없음 · '}${n}</span>`).join('')}</div>
+    ${r.nice.length?`<h2>있으면 더 맛있어요</h2><div class="ing">${r.nice.map(n=>`<span class="${have.has(n)?'':'opt'}">${n}</span>`).join('')}</div>`:''}
+  </div>
+  <div class="block"><h2>만드는 법</h2><ol class="steps">${r.steps.map(s=>`<li><span>${esc(s)}</span></li>`).join('')}</ol>
+    ${r.tip?`<p class="tip">${esc(r.tip)}</p>`:''}
+  </div>
+  ${picked?`<button class="btn tag" id="reroll">다른 메뉴 뽑기</button>`:''}
+  <button class="btn ghost" id="back2">다른 메뉴 보기</button>`;
+  window.scrollTo({top:0});
+}
+
+function pickRandom(){
+  const list = filtered();
+  let pool = list.filter(x=>x.missing.length===0);
+  if(!pool.length) pool = list.filter(x=>x.missing.length<=1);
+  if(!pool.length) pool = list;
+  if(!pool.length) return;
+  const chosen = pool[Math.floor(Math.random()*pool.length)].r;
+  renderDetail(RECIPES.indexOf(chosen), true);
+  // 짧은 룰렛 연출 (움직임 줄이기 설정이면 생략)
+  const roll = document.getElementById('roll');
+  if(window.matchMedia('(prefers-reduced-motion: reduce)').matches || pool.length < 2) return;
+  let n = 0; const names = pool.map(x=>x.r.name);
+  const t = setInterval(()=>{
+    if(++n > 10){ clearInterval(t); roll.textContent = chosen.name; return; }
+    roll.textContent = names[Math.floor(Math.random()*names.length)];
+  }, 70);
+}
+
+app.addEventListener('click', e=>{
+  const b = e.target.closest('button'); if(!b) return;
+  if(b.dataset.ing){
+    const it = b.dataset.ing;
+    state.have = state.have.includes(it) ? state.have.filter(x=>x!==it) : [...state.have, it];
+    state.example = false;
+    const y = window.scrollY; renderHome(); window.scrollTo({top:y});
+    document.querySelector(`[data-ing="${it}"]`).focus({preventScroll:true});
+    return;
+  }
+  if(b.dataset.i){ renderDetail(+b.dataset.i, false); return; }
+  const y = window.scrollY;
+  switch(b.id){
+    case 'clear': state = {have:[], example:false, quick:state.quick, noFire:state.noFire}; renderHome(); break;
+    case 'f-quick': state.quick = !state.quick; renderHome(); window.scrollTo({top:y}); document.getElementById('f-quick').focus({preventScroll:true}); break;
+    case 'f-fire': state.noFire = !state.noFire; renderHome(); window.scrollTo({top:y}); document.getElementById('f-fire').focus({preventScroll:true}); break;
+    case 'more': showAll = true; renderHome(); window.scrollTo({top:y}); break;
+    case 'random': case 'reroll': pickRandom(); break;
+    case 'back': case 'back2': renderHome(); window.scrollTo({top:0}); break;
+  }
+});
+renderHome();
+</script>
+</body>
+</html>

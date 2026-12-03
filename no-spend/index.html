@@ -105,6 +105,21 @@ button.cell{cursor:pointer}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .field{display:flex;flex-direction:column;gap:6px;min-width:0}
 .note{font-size:13px;color:var(--sub)}
+.cats{display:flex;flex-wrap:wrap;gap:6px}
+.cat{padding:7px 12px;border-radius:999px;background:var(--field);font-size:14px;font-weight:600;color:var(--sub)}
+.cat[aria-pressed="true"]{background:var(--spend);color:var(--key-ink)}
+.items{display:flex;flex-direction:column;gap:6px}
+.it{display:flex;align-items:center;gap:10px;background:var(--field);border-radius:12px;padding:10px 12px;font-size:14px}
+.it .c{font-weight:700;color:var(--spend);flex:none}
+.it .m{flex:1;min-width:0;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.it button{color:var(--sub);font-size:13px;padding:2px 4px}
+.daysum{display:flex;justify-content:space-between;font-weight:700;padding:2px 4px}
+.where{display:flex;flex-direction:column;gap:10px}
+.wr{display:grid;grid-template-columns:72px 1fr auto;gap:10px;align-items:center;font-size:13px}
+.wr .t{height:10px;border-radius:99px;background:var(--field);overflow:hidden}
+.wr .t i{display:block;height:100%;background:var(--spend);border-radius:99px}
+.wr b{font-variant-numeric:tabular-nums;font-weight:600;text-align:right;white-space:nowrap}
 .ad{border:1.5px dashed var(--line);border-radius:14px;padding:18px;text-align:center;font-size:13px;color:var(--sub)}
 .more{display:flex;flex-direction:column;gap:8px}
 .more a{display:flex;justify-content:space-between;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;text-decoration:none;font-weight:600}
@@ -119,7 +134,7 @@ button.cell{cursor:pointer}
 <main class="app">
   <header>
     <h1>무지출 챌린지</h1>
-    <p class="muted">돈을 한 푼도 안 쓴 날에 도장을 찍어요. 이번 달 아낀 돈과 연속 기록을 보여줘요.</p>
+    <p class="muted">돈을 한 푼도 안 쓴 날에 도장을 찍고, 쓴 날엔 어디에 썼는지 적어요. 이번 달 아낀 돈과 연속 기록을 보여줘요.</p>
   </header>
   <div class="example" id="example" hidden>
     <span><b>예시</b> 이번 달 며칠을 미리 채워 뒀어요</span>
@@ -149,6 +164,10 @@ button.cell{cursor:pointer}
     <div class="legend"><span>초록 도장: 무지출</span><span>주황: 지출한 날</span><span>초록 테두리: 오늘</span></div>
   </section>
   <section class="panel" id="panel" aria-live="polite"></section>
+  <section class="panel" id="whereBox" aria-label="이번 달 지출 항목">
+    <h3>이번 달 어디에 썼나</h3>
+    <div class="where" id="where"></div>
+  </section>
   <section class="panel" aria-label="설정">
     <h3>내 기준</h3>
     <div class="grid2">
@@ -182,10 +201,18 @@ const won = n => Math.round(n).toLocaleString('ko-KR');
 const WD = ['일','월','화','수','목','금','토'];
 
 /* ───────── 저장 ─────────
-   days: { 'YYYY-MM-DD': {t:'no'} | {t:'spent', amt:숫자} } */
+   days: { 'YYYY-MM-DD': {t:'no'} | {t:'spent', items:[{c:항목, a:금액, m:메모}]} }
+   예전 기록 {t:'spent', amt:숫자}도 '기타' 항목으로 읽어요. */
+const CATS = {food:'식비', cafe:'카페·간식', delivery:'배달', transport:'교통', shopping:'쇼핑', living:'생활용품', sub:'구독·통신', etc:'기타'};
+function itemsOf(rec){
+  if(!rec || rec.t !== 'spent') return [];
+  if(Array.isArray(rec.items)) return rec.items;
+  return rec.amt ? [{c:'etc', a:rec.amt, m:''}] : [];
+}
+const dayAmt = rec => itemsOf(rec).reduce((s,x) => s + (x.a||0), 0);
 function exampleState(){
   const t = todayKey(), first = t.slice(0,8)+'01', days = {};
-  const plan = [[-1,{t:'no'}],[-2,{t:'no'}],[-3,{t:'spent',amt:12800}],[-4,{t:'no'}],[-5,{t:'spent',amt:4500}],[-6,{t:'no'}],[-7,{t:'no'}]];
+  const plan = [[-1,{t:'no'}],[-2,{t:'no'}],[-3,{t:'spent',items:[{c:'delivery',a:12800,m:'떡볶이'}]}],[-4,{t:'no'}],[-5,{t:'spent',items:[{c:'cafe',a:4500,m:'아이스 아메리카노'},{c:'transport',a:1500,m:''}]}],[-6,{t:'no'}],[-7,{t:'no'}]];
   for(const [n,v] of plan){ const k = addDays(t,n); if(k >= first) days[k] = v; }
   return {days, avg:15000, goal:10, example:true};
 }
@@ -203,7 +230,9 @@ function stats(){
   const t = todayKey();
   const keys = monthKeys(+t.slice(0,4), +t.slice(5,7)-1);
   const noDays = keys.filter(k => state.days[k]?.t === 'no').length;
-  const spent = keys.reduce((s,k) => s + (state.days[k]?.t === 'spent' ? (state.days[k].amt||0) : 0), 0);
+  const spent = keys.reduce((s,k) => s + dayAmt(state.days[k]), 0);
+  const byCat = {};
+  for(const k of keys) for(const x of itemsOf(state.days[k])) byCat[x.c] = (byCat[x.c]||0) + (x.a||0);
   // 연속 기록: 오늘(또는 오늘 기록이 없으면 어제)부터 거꾸로 무지출이 이어진 날 수
   let k = state.days[t] ? t : addDays(t,-1), streak = 0;
   while(state.days[k]?.t === 'no'){ streak++; k = addDays(k,-1); }
@@ -211,7 +240,7 @@ function stats(){
   const nos = Object.keys(state.days).filter(x => state.days[x].t === 'no').sort();
   let best = 0, run = 0, prev = null;
   for(const x of nos){ run = (prev && addDays(prev,1) === x) ? run+1 : 1; best = Math.max(best, run); prev = x; }
-  return {noDays, spent, streak, best};
+  return {noDays, spent, streak, best, byCat};
 }
 
 /* ───────── 화면 ───────── */
@@ -231,6 +260,14 @@ function render(){
   if(document.activeElement !== $('avg')) $('avg').value = state.avg ? won(state.avg) : '';
   if(document.activeElement !== $('goal')) $('goal').value = state.goal || '';
 
+  // 이번 달 어디에 썼나
+  const cats = Object.entries(s.byCat).filter(([,v]) => v > 0).sort((a,b) => b[1]-a[1]);
+  $('whereBox').hidden = !cats.length;
+  if(cats.length){
+    const top = cats[0][1];
+    $('where').innerHTML = cats.map(([c,v]) => `<div class="wr"><span>${CATS[c]||'기타'}</span><span class="t"><i style="width:${v/top*100}%"></i></span><b>${won(v)}원 · ${Math.round(v/s.spent*100)}%</b></div>`).join('');
+  }
+
   // 달력
   $('monthTitle').textContent = `${view.y}년 ${view.m+1}월`;
   $('next').disabled = view.y === now.getFullYear() && view.m === now.getMonth();
@@ -246,7 +283,7 @@ function render(){
     if(k > t){ html += `<span class="${cls.concat('future').join(' ')}">${d}</span>`; continue; }
     let inner = d;
     if(rec?.t === 'no') cls.push('nospend');
-    if(rec?.t === 'spent'){ cls.push('spent'); inner = `${d}<small>${rec.amt ? short(rec.amt) : '지출'}</small>`; }
+    if(rec?.t === 'spent'){ cls.push('spent'); const a = dayAmt(rec); inner = `${d}<small>${a ? short(a) : '지출'}</small>`; }
     if(k === view.pop) cls.push('pop');
     const label = `${+k.slice(5,7)}월 ${d}일${rec ? (rec.t==='no'?' 무지출':' 지출') : ''}`;
     // 이번 달의 지난 날과 오늘만 바꿀 수 있어요
@@ -258,6 +295,8 @@ function render(){
   renderPanel();
   persist();
 }
+const esc = x => String(x).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+let pick = {c:'food'};
 const short = n => n >= 10000 ? (Math.round(n/1000)/10) + '만' : won(n);
 
 function renderPanel(){
@@ -265,16 +304,26 @@ function renderPanel(){
   const d = fromKey(k), title = `${d.getMonth()+1}월 ${d.getDate()}일 ${WD[d.getDay()]}요일${k===t?' (오늘)':''}`;
   const editable = k <= t && k.slice(0,7) === t.slice(0,7);
   if(!editable){ $('panel').innerHTML = `<h3>${title}</h3><p class="note">기록은 이번 달의 오늘과 지난 날에만 남길 수 있어요.</p>`; return; }
+  const items = itemsOf(rec);
   $('panel').innerHTML = `
     <h3>${title}</h3>
     <div class="choice">
       <button class="btn seal" id="markNo" aria-pressed="${rec?.t==='no'}">무지출 도장</button>
       <button class="btn spend" id="markSpent" aria-pressed="${rec?.t==='spent'}">돈 썼어요</button>
     </div>
-    <div class="field" id="amtField" ${rec?.t==='spent'?'':'hidden'}>
-      <label class="lbl" for="amt">쓴 돈 (선택)</label>
-      <div class="box"><input id="amt" inputmode="numeric" placeholder="0" value="${rec?.amt?won(rec.amt):''}"><span>원</span></div>
-    </div>
+    ${rec?.t==='spent' ? `
+      <div class="field"><span class="lbl">어디에 썼어요?</span>
+        <div class="cats" role="group" aria-label="지출 항목">${Object.entries(CATS).map(([c,l]) => `<button class="cat" data-c="${c}" aria-pressed="${c===pick.c}">${l}</button>`).join('')}</div></div>
+      <div class="grid2">
+        <div class="field"><label class="lbl" for="amt">금액</label>
+          <div class="box"><input id="amt" inputmode="numeric" placeholder="0"><span>원</span></div></div>
+        <div class="field"><label class="lbl" for="memo">메모 (선택)</label>
+          <div class="box"><input id="memo" maxlength="20" placeholder="예: 편의점 도시락"></div></div>
+      </div>
+      <button class="btn" id="addItem">항목 추가</button>
+      ${items.length ? `<div class="items">${items.map((x,i) => `<div class="it"><span class="c">${CATS[x.c]||'기타'}</span><span class="m">${esc(x.m||'')}</span><b>${won(x.a||0)}원</b><button data-del="${i}" aria-label="${CATS[x.c]||'기타'} 항목 지우기">✕</button></div>`).join('')}
+        <div class="daysum"><span>이날 쓴 돈</span><span>${won(dayAmt(rec))}원</span></div></div>` : '<p class="note">항목과 금액을 넣고 추가하면 이날 지출에 쌓여요. 금액 없이 \'돈 썼어요\'만 남겨도 돼요.</p>'}
+    ` : ''}
     ${rec?'<button class="btn ghost" id="unmark">기록 지우기</button>':''}`;
   $('markNo').onclick = () => {
     state.example = false; state.days[k] = {t:'no'}; view.pop = k; render(); view.pop = null;
@@ -282,15 +331,31 @@ function renderPanel(){
     toast(k === t && st > 1 ? `${st}일 연속 무지출이에요!` : '무지출 도장 쾅!');
   };
   $('markSpent').onclick = () => {
-    state.example = false; state.days[k] = {t:'spent', amt: rec?.t==='spent' ? rec.amt||0 : 0}; render(); $('amt').focus();
+    state.example = false;
+    if(rec?.t !== 'spent') state.days[k] = {t:'spent', items:[]};
+    render(); $('amt').focus();
   };
-  const amt = $('amt');
-  amt.addEventListener('input', e => {
-    const digits = e.target.value.replace(/\D/g,'').slice(0,9);
-    e.target.value = digits ? won(+digits) : '';
-    state.days[k].amt = +digits || 0;
-    render(); const a = $('amt'); a.focus(); a.setSelectionRange(a.value.length, a.value.length);
-  });
+  if(rec?.t === 'spent'){
+    // 예전 형식이면 항목 목록으로 바꿔 둬요
+    if(!Array.isArray(rec.items)){ rec.items = itemsOf(rec); delete rec.amt; }
+    document.querySelectorAll('.cat').forEach(b => b.onclick = () => {
+      pick.c = b.dataset.c;
+      document.querySelectorAll('.cat').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    });
+    $('amt').addEventListener('input', e => {
+      const digits = e.target.value.replace(/\D/g,'').slice(0,9);
+      e.target.value = digits ? won(+digits) : '';
+    });
+    const add = () => {
+      const a = +$('amt').value.replace(/\D/g,'') || 0;
+      if(!a){ toast('금액을 넣어 주세요'); $('amt').focus(); return; }
+      rec.items.push({c:pick.c, a, m:$('memo').value.trim()});
+      state.example = false; render(); toast(`${CATS[pick.c]} ${won(a)}원 추가했어요`);
+    };
+    $('addItem').onclick = add;
+    ['amt','memo'].forEach(id => $(id).addEventListener('keydown', e => { if(e.key === 'Enter') add(); }));
+    document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { rec.items.splice(+b.dataset.del, 1); state.example = false; render(); });
+  }
   const un = $('unmark');
   if(un) un.onclick = () => { state.example = false; delete state.days[k]; render(); };
 }

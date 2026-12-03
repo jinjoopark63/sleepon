@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>반응속도 테스트</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<style>
+/* layout: one phone-width column. The game is one big tap stage that changes colour:
+   slate while waiting, key teal on "지금!", warm orange on an early tap.
+   Same tokens as the 자취 시리즈. */
+:root{
+  --bg:#F6F8F7; --card:#FFFFFF; --ink:#16201E; --sub:#5F6B68; --line:#E1E7E5; --field:#F1F4F3;
+  --key:#0F8A7C; --key-ink:#FFFFFF; --key-soft:#E2F3F0;
+  --wait:#2B3A44; --wait-ink:#E8EFF2; --early:#E2612D; --early-ink:#FFFFFF;
+  --display:'Do Hyeon','IBM Plex Sans KR','Apple SD Gothic Neo',sans-serif;
+  --body:'IBM Plex Sans KR','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0F1514; --card:#18211F; --ink:#E8EFED; --sub:#97A5A1; --line:#2A3633; --field:#212B29;
+  --key:#3CC2B1; --key-ink:#06211D; --key-soft:#14332E;
+  --wait:#25313A; --wait-ink:#DCE6EA; --early:#F08A5D; --early-ink:#2A1206; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0F1514; --card:#18211F; --ink:#E8EFED; --sub:#97A5A1; --line:#2A3633; --field:#212B29;
+  --key:#3CC2B1; --key-ink:#06211D; --key-soft:#14332E;
+  --wait:#25313A; --wait-ink:#DCE6EA; --early:#F08A5D; --early-ink:#2A1206; color-scheme:dark}
+
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html,body{min-height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.55;
+  word-break:keep-all;overflow-wrap:anywhere;-webkit-font-smoothing:antialiased}
+button,a{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer}
+:focus-visible{outline:2px solid var(--key);outline-offset:2px;border-radius:10px}
+.app{max-width:460px;margin:0 auto;display:flex;flex-direction:column;gap:16px;
+  padding-left:max(20px, env(safe-area-inset-left, 0px));padding-right:max(20px, env(safe-area-inset-right, 0px));
+  padding-block:24px 40px}
+.eyebrow{font-size:13px;color:var(--sub);letter-spacing:.02em}
+h1{font-family:var(--display);font-weight:400;font-size:36px;line-height:1.2}
+h3{font-size:15px;font-weight:700}
+.muted{color:var(--sub)}
+.btn{display:block;width:100%;padding:16px;border-radius:14px;font-weight:700;font-size:17px;text-align:center;text-decoration:none;
+  background:var(--key);color:var(--key-ink);transition:transform .08s}
+.btn:active{transform:scale(.98)}
+.btn.ghost{background:var(--key-soft);color:var(--key)}
+.btn:disabled{opacity:.6;cursor:wait}
+.row{display:flex;gap:10px}
+.block{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:8px}
+.block ol{padding-left:20px;display:flex;flex-direction:column;gap:4px;font-size:15px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:2px}
+.stat b{font-family:var(--display);font-weight:400;font-size:28px;font-variant-numeric:tabular-nums}
+.stat span{font-size:13px;color:var(--sub)}
+
+/* stage */
+.stage{min-height:min(62vh,520px);border-radius:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+  text-align:center;padding:24px;user-select:none;-webkit-user-select:none;touch-action:manipulation;cursor:pointer;
+  background:var(--wait);color:var(--wait-ink);transition:background .12s}
+.stage.go{background:var(--key);color:var(--key-ink)}
+.stage.early{background:var(--early);color:var(--early-ink)}
+.stage.shown{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.stage .big{font-family:var(--display);font-size:56px;line-height:1.1;font-variant-numeric:tabular-nums}
+.stage .small{font-size:16px;opacity:.85}
+.dots{display:flex;gap:8px;justify-content:center}
+.dots i{width:10px;height:10px;border-radius:50%;background:var(--line)}
+.dots i.on{background:var(--key)}
+
+/* result */
+.score{display:flex;flex-direction:column;align-items:center;gap:4px;padding:20px 0 4px;text-align:center}
+.score .big{font-family:var(--display);font-size:76px;line-height:1;color:var(--key);font-variant-numeric:tabular-nums}
+.score .big small{font-size:30px;color:var(--sub)}
+.grade{font-family:var(--display);font-size:26px}
+.bars{display:flex;flex-direction:column;gap:8px}
+.br{display:grid;grid-template-columns:44px 1fr 64px;gap:10px;align-items:center;font-size:14px}
+.br .t{height:10px;border-radius:99px;background:var(--line);overflow:hidden}
+.br .t i{display:block;height:100%;background:var(--key);border-radius:99px}
+.br b{text-align:right;font-variant-numeric:tabular-nums}
+.ad{border:1.5px dashed var(--line);border-radius:14px;padding:18px;text-align:center;font-size:13px;color:var(--sub)}
+.more{display:flex;flex-direction:column;gap:8px}
+.more h2{font-size:14px;color:var(--sub);font-weight:600}
+.more a{display:flex;justify-content:space-between;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;text-decoration:none;font-weight:600}
+.more a span{color:var(--sub);font-weight:500;font-size:14px}
+.sheet{position:fixed;inset:0;background:rgba(10,16,15,.6);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.sheet-in{width:100%;max-width:460px;max-height:100%;overflow:auto;background:var(--bg);border-radius:22px 22px 0 0;display:flex;flex-direction:column;gap:12px;
+  padding-block:20px calc(20px + env(safe-area-inset-bottom, 0px));
+  padding-left:max(20px, env(safe-area-inset-left, 0px));padding-right:max(20px, env(safe-area-inset-right, 0px))}
+.sheet-in img{width:100%;border-radius:16px;border:1px solid var(--line);-webkit-touch-callout:default}
+.sheet-in p{text-align:center;font-size:14px}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom, 0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main class="app">
+  <section id="screen"></section>
+  <!-- 출시할 때 이 자리를 앱인토스 광고(배너)로 바꿔요 -->
+  <div class="ad">광고 자리 (토스에 올릴 때 광고로 바뀌어요)</div>
+  <nav class="more" aria-label="다른 앱">
+    <h2>자취 시리즈</h2>
+    <a href="../jachwi-type/index.html">나의 자취 유형 테스트 <span>1분 →</span></a>
+    <a href="../jachwi-quiz/index.html">오늘의 자취 퀴즈 <span>하루 5문제 →</span></a>
+    <a href="../unit-price/index.html">뭐가 더 쌀까 <span>단위가격 비교 →</span></a>
+  </nav>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const ROUNDS = 5;
+const MIN_WAIT = 1500, MAX_WAIT = 4000;   // '지금!'이 나오기까지 기다리는 시간(ms), 매번 무작위
+
+/* 평균 반응 시간에 따른 재미용 등급이에요. 기기·화면에 따라 결과가 달라질 수 있어요. */
+const GRADES = [
+  {max:200, name:'번개 손', mark:'번', line:'눈 깜빡할 새도 없었어요. 화면이 바뀌기 전에 이미 누른 것 같아요.'},
+  {max:250, name:'고양이 반사신경', mark:'냥', line:'떨어지는 컵도 잡아낼 것 같은 순발력이에요.'},
+  {max:300, name:'날쌘 다람쥐', mark:'람', line:'빠르고 정확해요. 선착순 이벤트에 강한 타입이에요.'},
+  {max:350, name:'든든한 보통 사람', mark:'든', line:'딱 평균 근처예요. 집중하면 더 빨라질 수 있어요.'},
+  {max:450, name:'여유로운 판다', mark:'판', line:'서두르지 않는 여유가 느껴져요. 한 번 더 해 볼까요?'},
+  {max:Infinity, name:'느긋한 거북이', mark:'북', line:'천천히 가도 괜찮아요. 몸이 풀리면 기록이 금방 줄어요.'},
+];
+const gradeOf = ms => GRADES.find(g => ms < g.max);
+
+const $ = id => document.getElementById(id);
+const screen = $('screen');
+const esc = s => String(s).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+
+let store = {bestAvg:null, bestSingle:null, plays:0};
+try{ Object.assign(store, JSON.parse(localStorage.getItem('reaction-test')) || {}); }catch(e){}
+const persist = () => { try{ localStorage.setItem('reaction-test', JSON.stringify(store)); }catch(e){} };
+
+/* ───────── 게임 상태 ─────────
+   phase: wait(기다리는 중) → go(지금!) → shown(이번 기록) / early(너무 빨랐어요) */
+let game = null, timer = null;
+
+function renderIntro(){
+  game = null; clearTimeout(timer);
+  screen.innerHTML = `
+  <div style="display:flex;flex-direction:column;gap:16px">
+    <span class="eyebrow">5번 · 30초</span>
+    <h1>반응속도 테스트</h1>
+    <p class="muted">화면이 초록색으로 바뀌는 순간 최대한 빨리 누르세요. 5번 잰 평균으로 등급이 나와요.</p>
+    <div class="stats">
+      <div class="stat"><b>${store.bestAvg ? store.bestAvg+'ms' : '-'}</b><span>내 최고 평균</span></div>
+      <div class="stat"><b>${store.bestSingle ? store.bestSingle+'ms' : '-'}</b><span>가장 빨랐던 한 번</span></div>
+    </div>
+    <div class="block"><h3>이렇게 해요</h3><ol>
+      <li>회색 화면에서 기다려요. 미리 누르면 그 판은 다시 해요.</li>
+      <li>초록색으로 바뀌면 바로 눌러요. 키보드는 스페이스바도 돼요.</li>
+      <li>5번이 끝나면 평균과 등급을 보여줘요.</li></ol></div>
+    <button class="btn" id="start">시작하기</button>
+  </div>`;
+  $('start').onclick = startGame;
+}
+
+function startGame(){
+  game = {times:[], phase:'wait', goAt:0};
+  screen.innerHTML = `
+  <div style="display:flex;flex-direction:column;gap:14px">
+    <div class="dots" id="dots" aria-hidden="true">${'<i></i>'.repeat(ROUNDS)}</div>
+    <div class="stage" id="stage" role="button" tabindex="0" aria-live="assertive"></div>
+    <button class="btn ghost" id="quit">그만하기</button>
+  </div>`;
+  const stage = $('stage');
+  stage.addEventListener('pointerdown', e => { e.preventDefault(); tap(); });
+  stage.focus({preventScroll:true});
+  $('quit').onclick = renderIntro;
+  waitRound();
+}
+
+function setStage(cls, big, small){
+  const st = $('stage'); if(!st) return;
+  st.className = 'stage ' + cls;
+  st.innerHTML = `<div class="big">${big}</div><div class="small">${small}</div>`;
+  document.querySelectorAll('#dots i').forEach((d,i) => d.classList.toggle('on', i < game.times.length));
+}
+
+function waitRound(){
+  game.phase = 'wait';
+  setStage('', '기다리세요', `${game.times.length+1}번째 · 초록색이 되면 누르세요`);
+  clearTimeout(timer);
+  timer = setTimeout(() => {
+    game.phase = 'go';
+    setStage('go', '지금!', '누르세요');
+    game.goAt = performance.now();
+    // 화면이 실제로 바뀐 시점에 가깝게 맞춰요.
+    requestAnimationFrame(() => { if(game && game.phase === 'go') game.goAt = performance.now(); });
+  }, MIN_WAIT + Math.random() * (MAX_WAIT - MIN_WAIT));
+}
+
+function tap(){
+  if(!game) return;
+  const now = performance.now();
+  if(game.phase === 'wait'){
+    clearTimeout(timer);
+    game.phase = 'early';
+    setStage('early', '너무 빨랐어요', '초록색이 된 다음에 눌러야 해요. 눌러서 이번 판 다시 하기');
+  } else if(game.phase === 'go'){
+    const ms = Math.max(1, Math.round(now - game.goAt));
+    game.times.push(ms);
+    game.phase = 'shown';
+    const last = game.times.length === ROUNDS;
+    setStage('shown', `${ms}ms`, last ? '눌러서 결과 보기' : '눌러서 다음 판');
+  } else if(game.phase === 'early'){
+    waitRound();
+  } else if(game.phase === 'shown'){
+    if(game.times.length === ROUNDS) finish(); else waitRound();
+  }
+}
+
+document.addEventListener('keydown', e => {
+  if((e.code === 'Space' || e.key === ' ' || e.key === 'Enter') && game && $('stage')){
+    if(e.repeat) return;
+    e.preventDefault(); tap();
+  }
+});
+
+function finish(){
+  const times = game.times.slice();
+  const avg = Math.round(times.reduce((a,b)=>a+b,0) / times.length);
+  const best = Math.min(...times);
+  const g = gradeOf(avg);
+  const newBest = !store.bestAvg || avg < store.bestAvg;
+  store.plays++;
+  if(newBest) store.bestAvg = avg;
+  if(!store.bestSingle || best < store.bestSingle) store.bestSingle = best;
+  persist();
+  game = null; clearTimeout(timer);
+  const worst = Math.max(...times);
+  screen.innerHTML = `
+  <div style="display:flex;flex-direction:column;gap:16px">
+    <div class="score">
+      <span class="eyebrow">평균 반응 시간</span>
+      <div class="big">${avg}<small>ms</small></div>
+      <div class="grade">${g.name}</div>
+      <span class="muted">${g.line}</span>
+    </div>
+    <div class="stats">
+      <div class="stat"><b>${best}ms</b><span>이번 최고 기록</span></div>
+      <div class="stat"><b>${store.bestAvg}ms</b><span>${newBest?'새 최고 평균이에요':'내 최고 평균'}</span></div>
+    </div>
+    <div class="block"><h3>판별 기록</h3><div class="bars">
+      ${times.map((t,i)=>`<div class="br"><span>${i+1}번째</span><span class="t"><i style="width:${Math.max(6, t/worst*100)}%"></i></span><b>${t}ms</b></div>`).join('')}
+    </div></div>
+    <p class="muted" style="font-size:13px">재미로 보는 기록이에요. 기기와 화면, 터치 방식에 따라 수십 ms씩 달라질 수 있어요.</p>
+    <button class="btn" id="save">결과 이미지 저장</button>
+    <div class="row"><button class="btn ghost" id="again">다시 하기</button><button class="btn ghost" id="share">결과 공유하기</button></div>
+  </div>`;
+  $('again').onclick = startGame;
+  $('share').onclick = () => share(avg, g);
+  $('save').onclick = () => saveImage(avg, best, times, g);
+  window.scrollTo({top:0});
+}
+
+/* ───────── 공유와 이미지 ───────── */
+function share(avg, g){
+  const text = `반응속도 평균 ${avg}ms, 나는 '${g.name}' 등급!\n너는 몇 ms야?`;
+  const url = location.href.split('#')[0];
+  // 토스에 올릴 때는 앱인토스 공유 기능으로 바꿔요.
+  if(navigator.share){ navigator.share({text, url}).catch(()=>copy(text+'\n'+url)); } else copy(text+'\n'+url);
+}
+function copy(text){
+  if(navigator.clipboard) navigator.clipboard.writeText(text).then(()=>toast('결과를 복사했어요'), ()=>toast('복사하지 못했어요'));
+  else toast('복사하지 못했어요');
+}
+let tt;
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(tt); tt=setTimeout(()=>t.classList.remove('show'),1800); }
+
+const F_DISPLAY = "'Do Hyeon','Apple SD Gothic Neo',sans-serif";
+const F_BODY = "'IBM Plex Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif";
+function rr(ctx, x, y, w, h, r){ ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x,y,w,h,r) : ctx.rect(x,y,w,h); }
+
+/* 1080×1350(인스타 피드 4:5) 결과 카드. 공유용이라 화면 테마와 상관없이 밝게 그려요. */
+async function drawCard(avg, best, times, g){
+  try{ await document.fonts.load(`64px ${F_DISPLAY}`); await document.fonts.load(`600 32px ${F_BODY}`); }catch(e){}
+  const W = 1080, H = 1350, P = 96, KEY = '#0F8A7C';
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#F6F8F7'; ctx.fillRect(0,0,W,H);
+  rr(ctx, 48, 48, W-96, H-96, 56); ctx.fillStyle = '#FFFFFF'; ctx.fill();
+  ctx.lineWidth = 8; ctx.strokeStyle = KEY; ctx.stroke();
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#5F6B68'; ctx.font = `500 36px ${F_BODY}`; ctx.fillText('나의 반응속도는', P, 150);
+  // 평균
+  ctx.fillStyle = KEY; ctx.font = `220px ${F_DISPLAY}`;
+  const num = String(avg); ctx.fillText(num, P-6, 400);
+  const nw = ctx.measureText(num).width;
+  ctx.fillStyle = '#5F6B68'; ctx.font = `80px ${F_DISPLAY}`; ctx.fillText('ms', P + nw + 10, 400);
+  // 등급
+  rr(ctx, P, 450, 64, 64, 18); ctx.fillStyle = KEY; ctx.fill();
+  ctx.fillStyle = '#FFFFFF'; ctx.font = `40px ${F_DISPLAY}`; ctx.textAlign = 'center'; ctx.fillText(g.mark, P+32, 497); ctx.textAlign = 'left';
+  ctx.fillStyle = '#16201E'; ctx.font = `72px ${F_DISPLAY}`; ctx.fillText(g.name, P+90, 510);
+  ctx.fillStyle = '#16201E'; ctx.font = `500 38px ${F_BODY}`;
+  let y = 600;
+  for(const l of wrap(ctx, g.line, W-2*P)){ ctx.fillText(l, P, y); y += 56; }
+  // 판별 막대
+  y = Math.max(y + 40, 760);
+  ctx.fillStyle = '#E1E7E5'; ctx.fillRect(P, y, W-2*P, 3);
+  y += 70;
+  const worst = Math.max(...times);
+  times.forEach((t,i) => {
+    ctx.fillStyle = '#5F6B68'; ctx.font = `500 32px ${F_BODY}`; ctx.fillText(`${i+1}번째`, P, y);
+    const bx = P+150, bw = W-2*P-150-150;
+    rr(ctx, bx, y-24, bw, 22, 11); ctx.fillStyle = '#E1E7E5'; ctx.fill();
+    rr(ctx, bx, y-24, Math.max(22, bw*t/worst), 22, 11); ctx.fillStyle = t === best ? KEY : '#8FB9B2'; ctx.fill();
+    ctx.fillStyle = '#16201E'; ctx.font = `700 32px ${F_BODY}`; ctx.textAlign = 'right'; ctx.fillText(`${t}ms`, W-P, y); ctx.textAlign = 'left';
+    y += 62;
+  });
+  ctx.fillStyle = '#97A5A1'; ctx.font = `500 30px ${F_BODY}`; ctx.textAlign = 'center';
+  ctx.fillText('반응속도 테스트 · 너는 몇 ms야?', W/2, H-110);
+  ctx.textAlign = 'left';
+  return cv;
+}
+function wrap(ctx, text, maxW){
+  const lines = []; let line = '';
+  for(const word of text.split(' ')){
+    const t = line ? line+' '+word : word;
+    if(ctx.measureText(t).width <= maxW){ line = t; continue; }
+    if(line) lines.push(line);
+    line = '';
+    for(const ch of word){ if(ctx.measureText(line+ch).width > maxW){ lines.push(line); line = ch; } else line += ch; }
+  }
+  if(line) lines.push(line);
+  return lines;
+}
+
+async function saveImage(avg, best, times, g){
+  const btn = $('save');
+  btn.disabled = true; btn.textContent = '이미지 만드는 중…';
+  const cv = await drawCard(avg, best, times, g);
+  const url = cv.toDataURL('image/png');
+  btn.disabled = false; btn.textContent = '결과 이미지 저장';
+  // 1) 휴대폰 공유 시트로 사진 저장  2) 미리보기를 길게 눌러 저장
+  // 토스에 올릴 때는 앱인토스 SDK의 이미지 저장 기능으로 바꿔요.
+  try{
+    const blob = await (await fetch(url)).blob();
+    const file = new File([blob], `반응속도-${avg}ms.png`, {type:'image/png'});
+    if(navigator.canShare && navigator.canShare({files:[file]})){ await navigator.share({files:[file]}); return; }
+  }catch(e){ if(e && e.name === 'AbortError') return; }
+  const box = document.createElement('div');
+  box.className = 'sheet';
+  box.innerHTML = `
+    <div class="sheet-in" role="dialog" aria-label="결과 이미지">
+      <img src="${url}" alt="반응속도 ${avg}ms 결과 카드">
+      <p class="muted">이미지를 길게 눌러 사진에 저장할 수 있어요.</p>
+      <div class="row"><a class="btn ghost" href="${url}" download="반응속도-${avg}ms.png">파일로 받기</a><button class="btn" id="close">닫기</button></div>
+    </div>`;
+  document.body.appendChild(box);
+  box.querySelector('#close').onclick = () => box.remove();
+  box.onclick = e => { if(e.target === box) box.remove(); };
+}
+
+renderIntro();
+</script>
+</body>
+</html>

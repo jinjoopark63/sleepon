@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>나의 소비 성향 테스트</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<style>
+/* layout: one phone-width column, three screens (intro → 10 questions → result card).
+   Shares the 자취 시리즈 tokens so the apps feel like one series; each result type
+   brings its own colour for the result card only. */
+:root{
+  --bg:#F6F8F7; --card:#FFFFFF; --ink:#16201E; --sub:#5F6B68; --line:#E1E7E5;
+  --key:#0F8A7C; --key-ink:#FFFFFF; --key-soft:#E2F3F0;
+  --t-impulse:#E2612D; --t-saver:#2F9E5B; --t-experience:#2D7BD8;
+  --t-value:#B8860B; --t-gift:#D6457A; --t-subscribe:#8A63D2;
+  --display:'Do Hyeon','IBM Plex Sans KR','Apple SD Gothic Neo',sans-serif;
+  --body:'IBM Plex Sans KR','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0F1514; --card:#18211F; --ink:#E8EFED; --sub:#97A5A1; --line:#2A3633;
+  --key:#3CC2B1; --key-ink:#06211D; --key-soft:#14332E;
+  --t-impulse:#F08A5D; --t-saver:#5BC985; --t-experience:#6AA8F0;
+  --t-value:#E0B443; --t-gift:#F07AA5; --t-subscribe:#B094EE; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0F1514; --card:#18211F; --ink:#E8EFED; --sub:#97A5A1; --line:#2A3633;
+  --key:#3CC2B1; --key-ink:#06211D; --key-soft:#14332E;
+  --t-impulse:#F08A5D; --t-saver:#5BC985; --t-experience:#6AA8F0;
+  --t-value:#E0B443; --t-gift:#F07AA5; --t-subscribe:#B094EE; color-scheme:dark}
+
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.6;
+  word-break:keep-all;overflow-wrap:anywhere;-webkit-font-smoothing:antialiased}
+button,a{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer}
+:focus-visible{outline:2px solid var(--key);outline-offset:2px;border-radius:10px}
+.app{max-width:460px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;
+  padding-left:max(20px, env(safe-area-inset-left, 0px));padding-right:max(20px, env(safe-area-inset-right, 0px));
+  padding-block:24px 32px}
+.screen{display:flex;flex-direction:column;gap:20px;flex:1}
+.eyebrow{font-size:13px;color:var(--sub);letter-spacing:.02em}
+h1{font-family:var(--display);font-weight:400;font-size:36px;line-height:1.2;text-wrap:balance}
+h2{font-family:var(--display);font-weight:400;font-size:25px;line-height:1.35;text-wrap:balance}
+h3{font-size:15px;font-weight:700}
+.muted{color:var(--sub)}
+.spacer{flex:1}
+.btn{display:block;width:100%;padding:16px;border-radius:14px;font-weight:700;font-size:17px;text-align:center;text-decoration:none;
+  background:var(--key);color:var(--key-ink);transition:transform .08s}
+.btn:active{transform:scale(.98)}
+.btn.ghost{background:var(--key-soft);color:var(--key)}
+.row{display:flex;gap:10px}
+
+/* intro */
+.intro{display:flex;flex-direction:column;gap:12px;padding-top:12px}
+.lineup{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.mini{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 10px;display:flex;flex-direction:column;gap:6px;align-items:flex-start;font-size:13px;font-weight:600}
+.badge{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:#fff;font-family:var(--display);font-size:18px;background:var(--tc)}
+.mini .q{color:var(--sub)}
+
+/* question */
+.bar{display:flex;align-items:center;gap:12px}
+.track{flex:1;height:8px;border-radius:99px;background:var(--line);overflow:hidden}
+.fill{height:100%;background:var(--key);border-radius:99px;transition:width .3s}
+.count{font-size:14px;color:var(--sub);font-variant-numeric:tabular-nums}
+.choices{display:flex;flex-direction:column;gap:10px}
+.choice{text-align:left;padding:16px;border-radius:14px;background:var(--card);border:1.5px solid var(--line);font-weight:500;transition:border-color .15s,background .15s}
+.choice:hover{border-color:var(--key)}
+.choice.picked{border-color:var(--key);background:var(--key-soft)}
+.back{align-self:flex-start;font-size:14px;color:var(--sub);padding:4px 0}
+
+/* result */
+.card{border-radius:22px;padding:24px 20px;display:flex;flex-direction:column;gap:12px;
+  background:var(--card);border:2px solid var(--tc)}
+.card .badge{width:56px;height:56px;border-radius:16px;font-size:30px}
+.card .name{font-family:var(--display);font-size:34px;line-height:1.15;color:var(--tc)}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{font-size:13px;font-weight:600;padding:3px 10px;border-radius:999px;border:1px solid var(--tc);color:var(--tc)}
+.block{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:8px}
+.block ul{padding-left:18px;display:flex;flex-direction:column;gap:4px;font-size:15px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pair .block{gap:6px}
+.pair .who{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px}
+.pair .who .badge{width:28px;height:28px;font-size:15px;border-radius:8px;flex:none}
+.pair p{font-size:13px;color:var(--sub)}
+.bars{display:flex;flex-direction:column;gap:8px}
+.br{display:grid;grid-template-columns:96px 1fr 40px;gap:10px;align-items:center;font-size:13px}
+.br .t{height:10px;border-radius:99px;background:var(--line);overflow:hidden}
+.br .t i{display:block;height:100%;background:var(--tc);border-radius:99px}
+.br b{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.tip{background:var(--key-soft);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:8px}
+.tip b{color:var(--key)}
+.ad{border:1.5px dashed var(--line);border-radius:14px;padding:18px;text-align:center;font-size:13px;color:var(--sub)}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom, 0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1}
+.btn:disabled{opacity:.6;cursor:wait}
+.sheet{position:fixed;inset:0;background:rgba(10,16,15,.6);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.sheet-in{width:100%;max-width:460px;max-height:100%;overflow:auto;background:var(--bg);border-radius:22px 22px 0 0;display:flex;flex-direction:column;gap:12px;
+  padding-block:20px calc(20px + env(safe-area-inset-bottom, 0px));
+  padding-left:max(20px, env(safe-area-inset-left, 0px));padding-right:max(20px, env(safe-area-inset-right, 0px))}
+.sheet-in img{width:100%;border-radius:16px;border:1px solid var(--line);-webkit-touch-callout:default}
+.sheet-in p{text-align:center;font-size:14px}
+.more{max-width:460px;margin:0 auto;display:flex;flex-direction:column;gap:8px;
+  padding-left:max(20px, env(safe-area-inset-left, 0px));padding-right:max(20px, env(safe-area-inset-right, 0px));padding-block:0 40px}
+.more h2{font-size:14px;color:var(--sub);font-weight:600}
+.more a{display:flex;justify-content:space-between;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;text-decoration:none;font-weight:600}
+.more a span{color:var(--sub);font-weight:500;font-size:14px}
+@media (max-width:360px){.pair{grid-template-columns:1fr}}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main class="app" id="app"></main>
+<nav class="more" aria-label="다른 앱">
+  <h2>자취 시리즈</h2>
+  <a href="../unit-price/index.html">뭐가 더 쌀까 <span>단위가격 비교 →</span></a>
+  <a href="../weekly-pay/index.html">알바 주휴수당 계산기 <span>월급 계산 →</span></a>
+  <a href="../jachwi-type/index.html">나의 자취 유형 테스트 <span>1분 →</span></a>
+</nav>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* 결과 화면에서 넘어갈 단위가격 비교 앱 주소. 토스에 올릴 때는 그 미니앱 주소로 바꿔요. */
+const TIP_URL = '../unit-price/index.html';
+
+/* ───────── 유형 ───────── */
+const TYPES = {
+  impulse:{name:'충동구매형', mark:'충', tags:['지금 아니면 안 돼','택배 언박싱','기분 전환'],
+    one:'마음에 들면 일단 장바구니, 택배 상자가 기다려지는 사람',
+    good:['결정이 빨라서 고민에 시간을 안 써요','새로운 물건을 누구보다 먼저 써 봐요','기분 전환을 잘해요'],
+    care:['카드값 문자를 보고 놀랄 때가 있어요','안 쓰는 물건이 서랍에 쌓여요'],
+    tip:'사고 싶은 게 생기면 장바구니에 담고 하루 뒤에 다시 보세요. 그때도 사고 싶으면 사도 늦지 않아요.',
+    match:'value', clash:'saver'},
+  saver:{name:'짠테크형', mark:'짠', tags:['통장 잔고 지킴이','무지출 데이','티끌 모아 태산'],
+    one:'남은 잔고를 볼 때 제일 행복한 알뜰 저축왕',
+    good:['비상금이 있어서 급할 때 든든해요','고정비를 꼼꼼히 챙겨요','돈 모으는 습관이 몸에 배어 있어요'],
+    care:['아끼다가 꼭 필요한 데도 못 쓸 때가 있어요','작은 즐거움까지 참다 보면 지칠 수 있어요'],
+    tip:'모으는 만큼 쓰는 계획도 세워 보세요. 한 달에 마음 편히 쓸 "즐거움 예산"을 정해 두면 오래 버틸 수 있어요.',
+    match:'value', clash:'impulse'},
+  experience:{name:'경험소비형', mark:'경', tags:['여행 가자','공연 예매','추억 수집'],
+    one:'물건보다 경험, 사진첩이 곧 가계부인 사람',
+    good:['남는 건 추억이라 후회가 적어요','친구들에게 놀거리 정보통이에요','새로운 걸 해 보는 데 거리낌이 없어요'],
+    care:['여행이나 공연 뒤에 카드값이 한꺼번에 몰려요','예약금, 취소 수수료를 놓치기 쉬워요'],
+    tip:'가고 싶은 여행이나 공연이 있으면 통장을 따로 만들어 매달 조금씩 모아 두세요. 한 번에 내는 부담이 줄어요.',
+    match:'gift', clash:'value'},
+  value:{name:'가성비 분석형', mark:'가', tags:['최저가 검색','리뷰 정독','단위가격 계산'],
+    one:'같은 물건이면 1원이라도 싸게, 비교가 취미인 사람',
+    good:['같은 돈으로 더 좋은 걸 사요','후기를 꼼꼼히 봐서 실패가 적어요','할인 정보를 주변에 나눠 줘요'],
+    care:['비교하느라 시간을 너무 많이 써요','싸다는 이유로 필요 없는 걸 살 때가 있어요'],
+    tip:'비교에 쓰는 시간도 비용이에요. 만 원 아래 물건은 "5분 안에 결정"처럼 나만의 기준을 정해 두세요.',
+    match:'saver', clash:'experience'},
+  gift:{name:'선물 플렉스형', mark:'선', tags:['기념일 챙김','선물하기 단골','정 많음'],
+    one:'내 것보다 남의 것을 고를 때 더 신나는 다정한 사람',
+    good:['주변 사람들을 잘 챙겨서 인기가 많아요','기념일을 잊지 않아요','선물 고르는 눈이 좋아요'],
+    care:['선물 지출이 생각보다 커요','정작 나를 위한 지출은 뒤로 미뤄요'],
+    tip:'1년 선물 예산을 먼저 정하고, 생일과 기념일을 달력에 적어 두세요. 한 달에 몰리는 지출을 미리 대비할 수 있어요.',
+    match:'experience', clash:'saver'},
+  subscribe:{name:'구독 부자형', mark:'구', tags:['정기결제','OTT 여러 개','멤버십 수집'],
+    one:'영상, 음악, 배송까지 매달 알아서 결제되는 구독 생활자',
+    good:['필요한 서비스를 언제든 바로 써요','장 보는 시간과 수고를 줄여요','새로운 서비스를 빨리 알아봐요'],
+    care:['안 쓰는 구독이 조용히 빠져나가요','작은 금액이 모여 고정비가 커져요'],
+    tip:'한 달에 한 번 정기결제 목록을 확인하고, 지난달에 한 번도 안 쓴 구독은 해지해 보세요.',
+    match:'value', clash:'impulse'},
+};
+const ORDER = ['impulse','saver','experience','value','gift','subscribe'];
+
+/* ───────── 질문 ─────────
+   p: 그 답을 고르면 점수를 받는 유형. 질문을 바꾸려면 여기만 고치면 돼요. */
+const QUESTIONS = [
+  {q:'월급이나 용돈이 들어온 날, 가장 먼저 하는 일은?', c:[
+    {t:'찜해 둔 물건을 바로 결제한다', p:{impulse:2}},
+    {t:'저축 통장으로 먼저 옮긴다', p:{saver:2}},
+    {t:'주말 여행이나 공연을 예약한다', p:{experience:2}},
+    {t:'가족이나 친구에게 줄 선물을 떠올린다', p:{gift:2}}]},
+  {q:'갖고 싶은 물건을 발견했을 때 나는?', c:[
+    {t:'일단 산다, 고민은 사고 나서', p:{impulse:2}},
+    {t:'최저가와 후기를 30분 동안 비교한다', p:{value:2}},
+    {t:'정말 필요한지 일주일 동안 고민한다', p:{saver:2}},
+    {t:'빌려 쓰거나 구독으로 쓸 수 있는지 찾아본다', p:{subscribe:2}}]},
+  {q:'지난달 카드 명세서에서 가장 많은 건?', c:[
+    {t:'온라인 쇼핑', p:{impulse:2}},
+    {t:'매달 같은 날 빠져나가는 정기결제', p:{subscribe:2}},
+    {t:'식당, 카페, 공연, 여행', p:{experience:2}},
+    {t:'선물하기와 기프티콘', p:{gift:2}}]},
+  {q:'친한 친구 생일이 다가온다면?', c:[
+    {t:'조금 비싸도 마음에 쏙 드는 걸 고른다', p:{gift:2}},
+    {t:'실용적이고 가격 대비 좋은 걸 찾는다', p:{value:2}},
+    {t:'같이 맛있는 걸 먹으며 하루를 보낸다', p:{experience:2}},
+    {t:'커피 기프티콘으로 마음을 전한다', p:{saver:2}}]},
+  {q:'"오늘만 50% 할인" 알림이 왔다', c:[
+    {t:'일단 들어가서 뭐가 있나 본다', p:{impulse:2}},
+    {t:'원래 가격이 얼마였는지부터 확인한다', p:{value:2}},
+    {t:'필요 없으니 그냥 넘긴다', p:{saver:2}},
+    {t:'정기구독 할인이면 이참에 가입한다', p:{subscribe:2}}]},
+  {q:'내 휴대폰 홈 화면에 가장 많은 앱은?', c:[
+    {t:'쇼핑 앱', p:{impulse:2}},
+    {t:'영상, 음악, 멤버십 앱', p:{subscribe:2}},
+    {t:'은행, 가계부 앱', p:{saver:2}},
+    {t:'여행, 예매 앱', p:{experience:2}}]},
+  {q:'갑자기 공돈 10만 원이 생겼다', c:[
+    {t:'사고 싶던 걸 산다', p:{impulse:1,gift:1}},
+    {t:'맛집이나 전시, 짧은 여행에 쓴다', p:{experience:2}},
+    {t:'그대로 저축한다', p:{saver:2}},
+    {t:'부모님이나 친구에게 한턱낸다', p:{gift:2}}]},
+  {q:'물건을 살 때 가장 중요하게 보는 것은?', c:[
+    {t:'지금 내 기분', p:{impulse:2}},
+    {t:'가격 대비 성능', p:{value:2}},
+    {t:'추억이 될 수 있는지', p:{experience:2}},
+    {t:'받는 사람이 좋아할지', p:{gift:2}}]},
+  {q:'지금 쓰고 있는 정기구독은 몇 개?', c:[
+    {t:'5개 이상, 정확히는 잘 모르겠다', p:{subscribe:2}},
+    {t:'2~4개, 꼭 쓰는 것만 골랐다', p:{value:2}},
+    {t:'0~1개, 필요할 때만 결제한다', p:{saver:2}},
+    {t:'가족이나 친구 것까지 내가 내고 있다', p:{gift:2}}]},
+  {q:'돈을 쓰고 가장 뿌듯한 순간은?', c:[
+    {t:'택배 상자를 뜯을 때', p:{impulse:2}},
+    {t:'최저가보다 싸게 샀을 때', p:{value:2}},
+    {t:'여행 사진을 다시 볼 때', p:{experience:2}},
+    {t:'매일 쓰는 서비스가 알아서 척척 돌아갈 때', p:{subscribe:2}}]},
+];
+
+/* ───────── 화면 ───────── */
+const app = document.getElementById('app');
+const esc = s => String(s).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+const tc = id => `--tc:var(--t-${id})`;
+let answers = [];
+
+function renderIntro(){
+  answers = [];
+  app.innerHTML = `
+  <section class="screen">
+    <div class="intro">
+      <span class="eyebrow">질문 ${QUESTIONS.length}개 · 1분</span>
+      <h1>나의 소비 성향 테스트</h1>
+      <p class="muted">돈을 쓸 때 나는 어떤 사람일까요? 질문에 답하면 6가지 유형 중 나와 가장 닮은 소비 성향과 잘 맞는 소비 메이트를 알려드려요.</p>
+    </div>
+    <div class="lineup">
+      ${ORDER.map(id=>`<div class="mini" style="${tc(id)}"><span class="badge">${TYPES[id].mark}</span><span class="q">???</span></div>`).join('')}
+    </div>
+    <div class="spacer"></div>
+    <button class="btn" id="start">테스트 시작하기</button>
+  </section>`;
+  document.getElementById('start').onclick = () => renderQuestion(0);
+}
+
+function renderQuestion(i){
+  const Q = QUESTIONS[i];
+  app.innerHTML = `
+  <section class="screen">
+    <div class="bar">
+      <div class="track"><div class="fill" style="width:${(i/QUESTIONS.length)*100}%"></div></div>
+      <span class="count">${i+1} / ${QUESTIONS.length}</span>
+    </div>
+    ${i>0?'<button class="back" id="back">← 이전 질문</button>':''}
+    <h2>${esc(Q.q)}</h2>
+    <div class="choices">
+      ${Q.c.map((c,j)=>`<button class="choice ${answers[i]===j?'picked':''}" data-j="${j}">${esc(c.t)}</button>`).join('')}
+    </div>
+  </section>`;
+  document.querySelectorAll('.choice').forEach(b => b.onclick = () => {
+    answers[i] = +b.dataset.j;
+    b.classList.add('picked');
+    setTimeout(() => i+1 < QUESTIONS.length ? renderQuestion(i+1) : showResult(score()), 180);
+  });
+  const back = document.getElementById('back');
+  if(back) back.onclick = () => renderQuestion(i-1);
+}
+
+function score(){
+  const s = Object.fromEntries(ORDER.map(id=>[id,0]));
+  answers.forEach((j,i) => { for(const [id,v] of Object.entries(QUESTIONS[i].c[j].p)) s[id]+=v; });
+  return s;
+}
+
+/* 점수가 같은 유형이 여럿이면 그중 하나를 무작위로 골라요(목록 앞쪽 유형으로 쏠리지 않게). */
+function pickTop(scores){
+  const best = Math.max(...ORDER.map(id=>scores[id]));
+  const tied = ORDER.filter(id=>scores[id]===best);
+  return tied[Math.floor(Math.random()*tied.length)];
+}
+
+/* scores가 없으면 공유 링크로 들어온 경우예요. */
+function showResult(scores, sharedId){
+  const top = sharedId || pickTop(scores);
+  const T = TYPES[top], M = TYPES[T.match], C = TYPES[T.clash];
+  try{ history.replaceState(null,'','#type-'+top); }catch(e){}
+  const total = scores ? Object.values(scores).reduce((a,b)=>a+b,0) : 0;
+  const most = scores ? Math.max(...Object.values(scores)) : 1;
+  const bars = scores ? ORDER.slice().sort((a,b)=>scores[b]-scores[a]).map(id=>{
+    const pct = Math.round(scores[id]/total*100);
+    return `<div class="br" style="${tc(id)}"><span>${TYPES[id].name}</span><span class="t"><i style="width:${scores[id]/most*100}%"></i></span><b>${pct}%</b></div>`;
+  }).join('') : '';
+  app.innerHTML = `
+  <section class="screen">
+    <span class="eyebrow">${sharedId?'친구의 소비 성향':'나의 소비 성향은'}</span>
+    <div class="card" style="${tc(top)}">
+      <span class="badge">${T.mark}</span>
+      <div class="name">${T.name}</div>
+      <p>${T.one}</p>
+      <div class="tags">${T.tags.map(t=>`<span class="tag">#${t}</span>`).join('')}</div>
+    </div>
+    <div class="block"><h3>이런 점이 좋아요</h3><ul>${T.good.map(g=>`<li>${g}</li>`).join('')}</ul></div>
+    <div class="block"><h3>이건 조심해요</h3><ul>${T.care.map(g=>`<li>${g}</li>`).join('')}</ul></div>
+    <div class="pair">
+      <div class="block"><h3>잘 맞는 소비 메이트</h3><div class="who" style="${tc(T.match)}"><span class="badge">${M.mark}</span>${M.name}</div><p>${M.one}</p></div>
+      <div class="block"><h3>부딪히는 소비 메이트</h3><div class="who" style="${tc(T.clash)}"><span class="badge">${C.mark}</span>${C.name}</div><p>${C.one}</p></div>
+    </div>
+    ${scores?`<div class="block"><h3>나의 유형 구성</h3><div class="bars">${bars}</div></div>`:''}
+    <div class="tip">
+      <b>${T.name}을 위한 돈 관리 팁</b>
+      <p>${T.tip}</p>
+      <a class="btn" href="${TIP_URL}">장볼 때 뭐가 더 싼지 비교하기</a>
+    </div>
+    <!-- 출시할 때 이 자리를 앱인토스 광고(배너)로 바꿔요 -->
+    <div class="ad">광고 자리 (토스에 올릴 때 광고로 바뀌어요)</div>
+    ${sharedId
+      ? `<button class="btn" id="retry">나도 테스트하기</button>`
+      : `<button class="btn" id="save">결과 이미지 저장</button>
+         <div class="row"><button class="btn ghost" id="retry">다시 하기</button><button class="btn ghost" id="share">링크 공유하기</button></div>`}
+  </section>`;
+  const sv = document.getElementById('save');
+  if(sv) sv.onclick = () => saveImage(top, scores);
+  document.getElementById('retry').onclick = () => { try{ history.replaceState(null,'',location.pathname+location.search); }catch(e){} renderIntro(); window.scrollTo({top:0}); };
+  const sh = document.getElementById('share');
+  if(sh) sh.onclick = () => share(T);
+  window.scrollTo({top:0});
+}
+
+/* ───────── 결과 이미지 ─────────
+   1080×1350(인스타 피드 4:5) 카드를 캔버스로 그려요. 공유용이라 화면 테마와 상관없이 밝은 색으로 그려요. */
+const IMG_COLOR = {impulse:'#E2612D', saver:'#2F9E5B', experience:'#2D7BD8', value:'#B8860B', gift:'#D6457A', subscribe:'#8A63D2'};
+const F_DISPLAY = "'Do Hyeon','Apple SD Gothic Neo',sans-serif";
+const F_BODY = "'IBM Plex Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif";
+
+function wrap(ctx, text, maxW){
+  const lines = []; let line = '';
+  for(const word of text.split(' ')){
+    const tryLine = line ? line+' '+word : word;
+    if(ctx.measureText(tryLine).width <= maxW){ line = tryLine; continue; }
+    if(line) lines.push(line);
+    line = '';
+    for(const ch of word){ // 한 단어가 너무 길면 글자 단위로 끊어요
+      if(ctx.measureText(line+ch).width > maxW){ lines.push(line); line = ch; } else line += ch;
+    }
+  }
+  if(line) lines.push(line);
+  return lines;
+}
+function rr(ctx, x, y, w, h, r){ ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x,y,w,h,r) : ctx.rect(x,y,w,h); }
+
+async function drawCard(id, scores){
+  try{ await document.fonts.load(`64px ${F_DISPLAY}`); await document.fonts.load(`600 32px ${F_BODY}`); }catch(e){}
+  const T = TYPES[id], col = IMG_COLOR[id], W = 1080, H = 1350, P = 96;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#F6F8F7'; ctx.fillRect(0,0,W,H);
+  // 카드
+  rr(ctx, 48, 48, W-96, H-96, 56); ctx.fillStyle = '#FFFFFF'; ctx.fill();
+  ctx.lineWidth = 8; ctx.strokeStyle = col; ctx.stroke();
+
+  let y = 150;
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#5F6B68'; ctx.font = `500 36px ${F_BODY}`;
+  ctx.fillText('나의 소비 성향은', P, y);
+  // 배지
+  y += 50;
+  rr(ctx, P, y, 150, 150, 40); ctx.fillStyle = col; ctx.fill();
+  ctx.fillStyle = '#FFFFFF'; ctx.font = `92px ${F_DISPLAY}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(T.mark, P+75, y+80);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  // 이름
+  y += 150 + 120;
+  ctx.fillStyle = col; ctx.font = `108px ${F_DISPLAY}`;
+  for(const l of wrap(ctx, T.name, W-2*P)){ ctx.fillText(l, P, y); y += 116; }
+  // 한 줄 설명
+  y += 6;
+  ctx.fillStyle = '#16201E'; ctx.font = `500 42px ${F_BODY}`;
+  for(const l of wrap(ctx, T.one, W-2*P)){ ctx.fillText(l, P, y); y += 62; }
+  // 태그
+  y += 24; let x = P;
+  ctx.font = `600 32px ${F_BODY}`;
+  for(const t of T.tags){
+    const label = '#'+t, w = ctx.measureText(label).width + 48;
+    if(x + w > W-P){ x = P; y += 76; }
+    rr(ctx, x, y, w, 60, 30); ctx.lineWidth = 3; ctx.strokeStyle = col; ctx.stroke();
+    ctx.fillStyle = col; ctx.textBaseline = 'middle'; ctx.fillText(label, x+24, y+31); ctx.textBaseline = 'alphabetic';
+    x += w + 14;
+  }
+  // 구분선 + 소비 메이트 궁합
+  y += 60 + 50;
+  ctx.fillStyle = '#E1E7E5'; ctx.fillRect(P, y, W-2*P, 3);
+  y += 70;
+  const pairRow = (label, otherId) => {
+    ctx.fillStyle = '#5F6B68'; ctx.font = `500 34px ${F_BODY}`; ctx.fillText(label, P, y);
+    rr(ctx, P+350, y-40, 52, 52, 14); ctx.fillStyle = IMG_COLOR[otherId]; ctx.fill();
+    ctx.fillStyle = '#FFFFFF'; ctx.font = `32px ${F_DISPLAY}`; ctx.textAlign = 'center'; ctx.fillText(TYPES[otherId].mark, P+376, y-2); ctx.textAlign = 'left';
+    ctx.fillStyle = '#16201E'; ctx.font = `700 38px ${F_BODY}`; ctx.fillText(TYPES[otherId].name, P+422, y);
+    y += 76;
+  };
+  pairRow('잘 맞는 소비 메이트', T.match);
+  pairRow('부딪히는 소비 메이트', T.clash);
+  // 상위 3개 유형 구성
+  if(scores){
+    const total = Object.values(scores).reduce((a,b)=>a+b,0) || 1;
+    const top3 = ORDER.slice().sort((a,b)=>scores[b]-scores[a]).slice(0,3);
+    const most = scores[top3[0]] || 1;
+    y = H - 290;   // 아래에서부터 고정해서 위 내용이 길어도 겹치지 않게
+    for(const t of top3){
+      ctx.fillStyle = '#5F6B68'; ctx.font = `500 30px ${F_BODY}`; ctx.fillText(TYPES[t].name, P, y);
+      const bx = P+290, bw = W-2*P-290-110;
+      rr(ctx, bx, y-22, bw, 20, 10); ctx.fillStyle = '#E1E7E5'; ctx.fill();
+      rr(ctx, bx, y-22, Math.max(20, bw*scores[t]/most), 20, 10); ctx.fillStyle = IMG_COLOR[t]; ctx.fill();
+      ctx.fillStyle = '#16201E'; ctx.font = `700 30px ${F_BODY}`; ctx.textAlign = 'right';
+      ctx.fillText(Math.round(scores[t]/total*100)+'%', W-P, y); ctx.textAlign = 'left';
+      y += 50;
+    }
+  }
+  // 바닥글
+  ctx.fillStyle = '#97A5A1'; ctx.font = `500 30px ${F_BODY}`; ctx.textAlign = 'center';
+  ctx.fillText('나의 소비 성향 테스트 · 너는 어떤 유형이야?', W/2, H-110);
+  ctx.textAlign = 'left';
+  return cv;
+}
+
+async function saveImage(id, scores){
+  const btn = document.getElementById('save');
+  btn.disabled = true; btn.textContent = '이미지 만드는 중…';
+  const cv = await drawCard(id, scores);
+  const url = cv.toDataURL('image/png');
+  btn.disabled = false; btn.textContent = '결과 이미지 저장';
+  // 1) 휴대폰 공유 시트로 사진 저장  2) 파일 다운로드  3) 미리보기를 길게 눌러 저장
+  // 토스에 올릴 때는 앱인토스 SDK의 이미지 저장 기능으로 바꿔요.
+  try{
+    const blob = await (await fetch(url)).blob();
+    const file = new File([blob], `소비성향-${TYPES[id].name}.png`, {type:'image/png'});
+    if(navigator.canShare && navigator.canShare({files:[file]})){ await navigator.share({files:[file]}); return; }
+  }catch(e){ if(e && e.name === 'AbortError') return; }
+  openPreview(url, id);
+}
+
+function openPreview(url, id){
+  const box = document.createElement('div');
+  box.className = 'sheet';
+  box.innerHTML = `
+    <div class="sheet-in" role="dialog" aria-label="결과 이미지">
+      <img src="${url}" alt="${TYPES[id].name} 결과 카드">
+      <p class="muted">이미지를 길게 눌러 사진에 저장할 수 있어요.</p>
+      <div class="row"><a class="btn ghost" href="${url}" download="소비성향-${TYPES[id].name}.png">파일로 받기</a><button class="btn" id="close">닫기</button></div>
+    </div>`;
+  document.body.appendChild(box);
+  const close = () => box.remove();
+  box.querySelector('#close').onclick = close;
+  box.onclick = e => { if(e.target === box) close(); };
+}
+
+function share(T){
+  const text = `나의 소비 성향은 '${T.name}'\n${T.one}\n너는 어떤 유형이야?`;
+  // 토스에 올릴 때는 앱인토스 공유 기능으로 바꿔요.
+  const url = location.href;
+  if(navigator.share){ navigator.share({text, url}).catch(()=>copy(text+'\n'+url)); } else copy(text+'\n'+url);
+}
+function copy(text){
+  if(navigator.clipboard) navigator.clipboard.writeText(text).then(()=>toast('결과를 복사했어요'), ()=>toast('복사하지 못했어요'));
+  else toast('복사하지 못했어요');
+}
+let tt;
+function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(tt); tt=setTimeout(()=>t.classList.remove('show'),1800); }
+
+/* 공유 링크(#type-유형)로 들어오면 그 결과를 먼저 보여줘요. */
+function route(){
+  const m = location.hash.match(/^#type-(\w+)$/);
+  if(m && TYPES[m[1]]) showResult(null, m[1]); else renderIntro();
+}
+window.addEventListener('hashchange', route);
+route();
+</script>
+</body>
+</html>

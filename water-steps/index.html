@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>물 한 컵 만보</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<style>
+/* layout: one phone-width column. Two tracker cards (물, 걸음) each with a progress ring,
+   then a 7-day bar chart with a goal line. Water uses a cool blue, steps the series teal. */
+:root{
+  --bg:#F6F8F7; --card:#FFFFFF; --ink:#16201E; --sub:#5F6B68; --line:#E1E7E5; --field:#F1F4F3;
+  --key:#0F8A7C; --key-ink:#FFFFFF; --key-soft:#E2F3F0;
+  --water:#2F7FD8; --water-soft:#E3EEFB; --water-ink:#FFFFFF;
+  --lamp:#E89B1A;
+  --display:'Do Hyeon','IBM Plex Sans KR','Apple SD Gothic Neo',sans-serif;
+  --body:'IBM Plex Sans KR','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0F1514; --card:#18211F; --ink:#E8EFED; --sub:#97A5A1; --line:#2A3633; --field:#212B29;
+  --key:#3CC2B1; --key-ink:#06211D; --key-soft:#14332E;
+  --water:#6AA8F0; --water-soft:#172A40; --water-ink:#071A2E;
+  --lamp:#F2B248; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0F1514; --card:#18211F; --ink:#E8EFED; --sub:#97A5A1; --line:#2A3633; --field:#212B29;
+  --key:#3CC2B1; --key-ink:#06211D; --key-soft:#14332E;
+  --water:#6AA8F0; --water-soft:#172A40; --water-ink:#071A2E;
+  --lamp:#F2B248; color-scheme:dark}
+
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html,body{min-height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.55;
+  word-break:keep-all;overflow-wrap:anywhere;-webkit-font-smoothing:antialiased}
+button,input,a{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer}
+:focus-visible{outline:2px solid var(--key);outline-offset:2px;border-radius:10px}
+.app{max-width:460px;margin:0 auto;display:flex;flex-direction:column;gap:16px;
+  padding-left:max(20px, env(safe-area-inset-left, 0px));padding-right:max(20px, env(safe-area-inset-right, 0px));
+  padding-block:24px 40px}
+header{display:flex;flex-direction:column;gap:6px}
+.eyebrow{font-size:13px;color:var(--sub)}
+h1{font-family:var(--display);font-weight:400;font-size:34px;line-height:1.2}
+h2{font-size:14px;color:var(--sub);font-weight:600}
+.muted{color:var(--sub)}
+.example{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--key-soft);border-radius:12px;padding:10px 14px;font-size:14px}
+.example b{color:var(--key)}
+.example button{font-weight:700;color:var(--key);white-space:nowrap}
+
+.tracker{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;display:flex;flex-direction:column;gap:14px}
+.t-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.t-head h3{font-family:var(--display);font-weight:400;font-size:24px}
+.streak{font-size:13px;font-weight:700;color:var(--lamp)}
+.t-body{display:flex;align-items:center;gap:18px}
+.ring{position:relative;width:118px;height:118px;flex:none}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;line-height:1.15}
+.ring .center b{font-family:var(--display);font-weight:400;font-size:30px;font-variant-numeric:tabular-nums}
+.ring .center span{font-size:12px;color:var(--sub)}
+.ring circle{fill:none;stroke-width:12}
+.ring .bgc{stroke:var(--field)}
+.ring .fg{stroke-linecap:round;transition:stroke-dashoffset .4s}
+.water .fg{stroke:var(--water)}
+.steps .fg{stroke:var(--key)}
+.side{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.side .goal{font-size:14px;color:var(--sub)}
+.side .goal b{color:var(--ink)}
+.big{width:100%;padding:16px;border-radius:14px;font-weight:700;font-size:18px;background:var(--water);color:var(--water-ink);transition:transform .08s}
+.big:active{transform:scale(.97)}
+.undo{font-size:14px;color:var(--sub);padding:4px 0;align-self:flex-start}
+.undo:disabled{opacity:.4;cursor:default}
+.box{display:flex;align-items:center;background:var(--field);border-radius:12px;padding:0 12px;min-height:50px}
+.box input{flex:1;min-width:0;border:0;background:none;font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;padding:10px 0}
+.box input:focus{outline:none}
+.box:focus-within{box-shadow:0 0 0 2px var(--key)}
+.box span{color:var(--sub);margin-left:4px}
+.save{padding:12px;border-radius:12px;font-weight:700;background:var(--key);color:var(--key-ink)}
+.settings{display:flex;flex-direction:column;gap:10px;border-top:1px dashed var(--line);padding-top:12px}
+.setrow{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:14px}
+.setrow > span{color:var(--sub);font-weight:600}
+.seg{display:flex;background:var(--field);border-radius:10px;padding:3px;gap:3px}
+.seg button{padding:6px 10px;border-radius:8px;font-size:13px;font-weight:600;color:var(--sub)}
+.seg button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.step{display:flex;align-items:center;background:var(--field);border-radius:10px}
+.step button{width:36px;height:34px;font-size:18px;color:var(--sub)}
+.step output{min-width:78px;text-align:center;font-weight:600;font-size:14px;font-variant-numeric:tabular-nums}
+
+.chart{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px 16px 12px;display:flex;flex-direction:column;gap:10px}
+.chart-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.chart svg{width:100%;height:auto;display:block}
+.chart .axis{fill:var(--sub);font-size:11px;font-family:var(--body)}
+.chart .val{fill:var(--ink);font-size:10px;font-family:var(--body);font-weight:600}
+.chart .goal-line{stroke:var(--lamp);stroke-width:1.5;stroke-dasharray:4 4}
+.chart .goal-label{fill:var(--lamp);font-size:10px;font-family:var(--body);font-weight:700}
+.chart .grid{stroke:var(--line);stroke-width:1}
+.note{font-size:12px;color:var(--sub)}
+.ad{border:1.5px dashed var(--line);border-radius:14px;padding:18px;text-align:center;font-size:13px;color:var(--sub)}
+.more{display:flex;flex-direction:column;gap:8px}
+.more a{display:flex;justify-content:space-between;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;text-decoration:none;font-weight:600}
+.more a span{color:var(--sub);font-weight:500;font-size:14px}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom, 0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main class="app">
+  <header>
+    <span class="eyebrow" id="today"></span>
+    <h1>물 한 컵 만보</h1>
+    <p class="muted">마신 물과 걸음 수를 하루 한 번씩 기록해요. 목표는 내가 정하는 개인 목표예요.</p>
+  </header>
+  <div class="example" id="example" hidden>
+    <span><b>예시</b> 지난 6일 기록은 보여주기용이에요</span>
+    <button id="clear">예시 지우기</button>
+  </div>
+
+  <section class="tracker water" aria-label="물 마시기">
+    <div class="t-head"><h3>물</h3><span class="streak" id="w-streak"></span></div>
+    <div class="t-body">
+      <div class="ring" aria-hidden="true">
+        <svg viewBox="0 0 120 120"><circle class="bgc" cx="60" cy="60" r="52"/><circle class="fg" id="w-ring" cx="60" cy="60" r="52"/></svg>
+        <div class="center"><b id="w-count">0</b><span id="w-ml">0ml</span></div>
+      </div>
+      <div class="side">
+        <span class="goal" id="w-goal"></span>
+        <button class="big" id="w-add">+1컵</button>
+        <button class="undo" id="w-undo">방금 기록 취소</button>
+      </div>
+    </div>
+    <div class="settings">
+      <div class="setrow"><span>한 컵</span>
+        <div class="seg" role="group" aria-label="한 컵 용량" id="cups">
+          <button data-cup="150">150ml</button><button data-cup="200">200ml</button><button data-cup="250">250ml</button><button data-cup="300">300ml</button>
+        </div></div>
+      <div class="setrow"><span>하루 목표</span>
+        <div class="step"><button data-goal="w" data-d="-1" aria-label="물 목표 줄이기">−</button><output id="w-goalv"></output><button data-goal="w" data-d="1" aria-label="물 목표 늘리기">+</button></div></div>
+    </div>
+  </section>
+
+  <section class="tracker steps" aria-label="걸음 수">
+    <div class="t-head"><h3>걸음</h3><span class="streak" id="s-streak"></span></div>
+    <div class="t-body">
+      <div class="ring" aria-hidden="true">
+        <svg viewBox="0 0 120 120"><circle class="bgc" cx="60" cy="60" r="52"/><circle class="fg" id="s-ring" cx="60" cy="60" r="52"/></svg>
+        <div class="center"><b id="s-pct">0%</b><span id="s-num">0걸음</span></div>
+      </div>
+      <form class="side" id="s-form">
+        <label class="goal" for="s-input">휴대폰 건강 앱에서 오늘 걸음 수를 보고 적어 주세요.</label>
+        <div class="box"><input id="s-input" inputmode="numeric" placeholder="0"><span>걸음</span></div>
+        <button class="save" type="submit">오늘 걸음 저장</button>
+      </form>
+    </div>
+    <div class="settings">
+      <div class="setrow"><span>하루 목표</span>
+        <div class="step"><button data-goal="s" data-d="-1000" aria-label="걸음 목표 줄이기">−</button><output id="s-goalv"></output><button data-goal="s" data-d="1000" aria-label="걸음 목표 늘리기">+</button></div></div>
+    </div>
+  </section>
+
+  <section class="chart" aria-label="최근 7일 기록">
+    <div class="chart-head"><h2>최근 7일</h2>
+      <div class="seg" role="group" aria-label="그래프 종류"><button data-view="w">물</button><button data-view="s">걸음</button></div>
+    </div>
+    <svg id="chart" viewBox="0 0 320 180" role="img" aria-labelledby="chart-title"><title id="chart-title">최근 7일 기록 막대그래프</title></svg>
+    <p class="note">점선은 하루 목표예요. 목표를 채운 날이 이어지면 연속 기록이 늘어나요.</p>
+  </section>
+
+  <!-- 출시할 때 이 자리를 앱인토스 광고(배너)로 바꿔요 -->
+  <div class="ad">광고 자리 (토스에 올릴 때 광고로 바뀌어요)</div>
+
+  <nav class="more" aria-label="다른 앱">
+    <h2>자취 시리즈</h2>
+    <a href="../dday-stamp/index.html">D-day 도장판 <span>매일 도장 →</span></a>
+    <a href="../daily-english/index.html">하루 한 문장 영어 <span>1분 →</span></a>
+    <a href="../what-to-eat/index.html">오늘 뭐 먹지 <span>재료로 추천 →</span></a>
+  </nav>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* ───────── 날짜 (기기 시간대 기준) ───────── */
+const pad = n => String(n).padStart(2,'0');
+const keyOf = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const dayAt = off => { const d = new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()+off); return d; };
+const TODAY = keyOf(dayAt(0));
+const WD = ['일','월','화','수','목','금','토'];
+
+/* ───────── 저장 ───────── */
+function exampleDays(){
+  const w = [7,9,5,8,10,6], s = [6420,9310,4120,8650,11240,7800], days = {};
+  for(let i=6;i>=1;i--) days[keyOf(dayAt(-i))] = {w:w[6-i], s:s[6-i]};
+  return days;
+}
+let st;
+try{ st = JSON.parse(localStorage.getItem('water-steps')); }catch(e){}
+if(!st || typeof st !== 'object' || !st.days) st = {cup:200, wGoal:8, sGoal:8000, days:exampleDays(), example:true, view:'w'};
+const save = () => { try{ localStorage.setItem('water-steps', JSON.stringify(st)); }catch(e){} };
+const today = () => (st.days[TODAY] ||= {w:0, s:0});
+let undoStack = [];
+
+const won = n => Math.round(n).toLocaleString('ko-KR');
+const $ = id => document.getElementById(id);
+
+/* 목표를 채운 날이 오늘(또는 오늘 아직 못 채웠으면 어제)부터 며칠 이어졌는지 */
+function streak(kind){
+  const goal = kind === 'w' ? st.wGoal : st.sGoal;
+  const met = off => { const d = st.days[keyOf(dayAt(off))]; return !!d && d[kind] >= goal; };
+  let off = met(0) ? 0 : -1, n = 0;
+  while(met(off)){ n++; off--; }
+  return n;
+}
+
+function ring(el, ratio){
+  const c = 2*Math.PI*52;
+  el.style.strokeDasharray = c;
+  el.style.strokeDashoffset = c * (1 - Math.min(1, ratio));
+}
+
+function render(){
+  const t = today();
+  const d0 = dayAt(0);
+  $('today').textContent = `${d0.getMonth()+1}월 ${d0.getDate()}일 ${WD[d0.getDay()]}요일`;
+  $('example').hidden = !st.example;
+
+  $('w-count').textContent = t.w + '컵';
+  $('w-ml').textContent = won(t.w * st.cup) + 'ml';
+  ring($('w-ring'), t.w / st.wGoal);
+  const left = st.wGoal - t.w;
+  $('w-goal').innerHTML = left > 0 ? `목표 <b>${st.wGoal}컵</b>까지 ${left}컵 남았어요` : `<b>오늘 목표 달성!</b>`;
+  $('w-undo').disabled = !undoStack.length;
+  $('w-goalv').textContent = `${st.wGoal}컵 (${(st.wGoal*st.cup/1000).toFixed(1)}L)`;
+  document.querySelectorAll('[data-cup]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.cup === st.cup)));
+  const ws = streak('w'); $('w-streak').textContent = ws ? `${ws}일 연속 달성` : '';
+
+  $('s-pct').textContent = Math.round(t.s / st.sGoal * 100) + '%';
+  $('s-num').textContent = won(t.s) + '걸음';
+  ring($('s-ring'), t.s / st.sGoal);
+  if(document.activeElement !== $('s-input')) $('s-input').value = t.s ? won(t.s) : '';
+  $('s-goalv').textContent = won(st.sGoal) + '걸음';
+  const ss = streak('s'); $('s-streak').textContent = ss ? `${ss}일 연속 달성` : '';
+
+  document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === st.view)));
+  drawChart();
+  save();
+}
+
+/* 최근 7일 막대그래프 (오늘 포함) */
+function drawChart(){
+  const kind = st.view, goal = kind === 'w' ? st.wGoal : st.sGoal;
+  const vals = [], labels = [];
+  for(let i=6;i>=0;i--){ const d = dayAt(-i); vals.push((st.days[keyOf(d)]||{})[kind] || 0); labels.push(i===0?'오늘':WD[d.getDay()]); }
+  const W=320, H=180, L=8, R=8, T=24, B=24, ch = H-T-B;
+  const max = Math.max(goal * 1.25, ...vals) || 1;
+  const y = v => T + ch - (v/max)*ch;
+  const slot = (W-L-R)/7, bw = Math.min(26, slot*0.55);
+  const color = kind === 'w' ? 'var(--water)' : 'var(--key)';
+  let s = `<title id="chart-title">최근 7일 ${kind==='w'?'물':'걸음'} 기록 막대그래프</title>`;
+  s += `<line class="grid" x1="${L}" x2="${W-R}" y1="${T+ch}" y2="${T+ch}"/>`;
+  vals.forEach((v,i)=>{
+    const cx = L + slot*i + slot/2, top = y(v), met = v >= goal;
+    if(v > 0) s += `<rect x="${cx-bw/2}" y="${top}" width="${bw}" height="${T+ch-top}" rx="5" fill="${color}" fill-opacity="${met?1:.45}"/>`;
+    const txt = kind === 'w' ? v : (v >= 1000 ? (v/1000).toFixed(1)+'k' : v);
+    s += `<text class="val" x="${cx}" y="${(v>0?top:T+ch)-6}" text-anchor="middle">${v?txt:''}</text>`;
+    s += `<text class="axis" x="${cx}" y="${H-6}" text-anchor="middle">${labels[i]}</text>`;
+  });
+  const gy = y(goal);
+  s += `<line class="goal-line" x1="${L}" x2="${W-R}" y1="${gy}" y2="${gy}"/>`;
+  s += `<text class="goal-label" x="${W-R}" y="${gy-5}" text-anchor="end">목표 ${kind==='w'?goal+'컵':won(goal)}</text>`;
+  $('chart').innerHTML = s;
+}
+
+/* ───────── 입력 ───────── */
+$('w-add').onclick = () => { const t = today(); t.w = Math.min(40, t.w+1); undoStack.push(1); if(t.w === st.wGoal) toast('오늘 물 목표를 채웠어요'); render(); };
+$('w-undo').onclick = () => { if(!undoStack.length) return; undoStack.pop(); const t = today(); t.w = Math.max(0, t.w-1); render(); };
+document.querySelectorAll('[data-cup]').forEach(b => b.onclick = () => { st.cup = +b.dataset.cup; render(); });
+document.querySelectorAll('[data-goal]').forEach(b => b.onclick = () => {
+  const d = +b.dataset.d;
+  if(b.dataset.goal === 'w') st.wGoal = Math.min(20, Math.max(1, st.wGoal + d));
+  else st.sGoal = Math.min(30000, Math.max(1000, st.sGoal + d));
+  render();
+});
+$('s-input').addEventListener('input', e => { const d = e.target.value.replace(/\D/g,'').slice(0,6); e.target.value = d ? won(+d) : ''; });
+$('s-form').addEventListener('submit', e => {
+  e.preventDefault();
+  const v = +$('s-input').value.replace(/\D/g,'') || 0;
+  today().s = v; $('s-input').blur();
+  toast(v >= st.sGoal ? '오늘 걸음 목표를 채웠어요' : '오늘 걸음을 저장했어요');
+  render();
+});
+document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { st.view = b.dataset.view; render(); });
+$('clear').onclick = () => {
+  const t = st.days[TODAY];
+  st.days = t ? {[TODAY]: t} : {};
+  st.example = false; render();
+};
+
+let tt;
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(tt); tt=setTimeout(()=>t.classList.remove('show'),1800); }
+render();
+</script>
+</body>
+</html>

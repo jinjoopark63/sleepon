@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>오늘의 숫자야구</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<style>
+/* layout: one phone-width column like a scoreboard: guess rows on top, three input slots,
+   a keypad at the bottom. Strike = series teal, ball = lamp amber, out = neutral grey. */
+:root{
+  --bg:#F6F8F7; --card:#FFFFFF; --ink:#16201E; --sub:#5F6B68; --line:#E1E7E5; --field:#F1F4F3;
+  --key:#0F8A7C; --key-ink:#FFFFFF; --key-soft:#E2F3F0;
+  --ball:#D98A0B; --ball-soft:#FDF1DC; --out:#8A9592; --out-soft:#ECEFEE;
+  --bad:#D6453D;
+  --display:'Do Hyeon','IBM Plex Sans KR','Apple SD Gothic Neo',sans-serif;
+  --body:'IBM Plex Sans KR','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0F1514; --card:#18211F; --ink:#E8EFED; --sub:#97A5A1; --line:#2A3633; --field:#212B29;
+  --key:#3CC2B1; --key-ink:#06211D; --key-soft:#14332E;
+  --ball:#F2B248; --ball-soft:#3A2D14; --out:#7F8C88; --out-soft:#232D2B;
+  --bad:#F07A72; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0F1514; --card:#18211F; --ink:#E8EFED; --sub:#97A5A1; --line:#2A3633; --field:#212B29;
+  --key:#3CC2B1; --key-ink:#06211D; --key-soft:#14332E;
+  --ball:#F2B248; --ball-soft:#3A2D14; --out:#7F8C88; --out-soft:#232D2B;
+  --bad:#F07A72; color-scheme:dark}
+
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html,body{min-height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.55;
+  word-break:keep-all;overflow-wrap:anywhere;-webkit-font-smoothing:antialiased}
+button,a{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer}
+:focus-visible{outline:2px solid var(--key);outline-offset:2px;border-radius:10px}
+.app{max-width:460px;margin:0 auto;display:flex;flex-direction:column;gap:14px;
+  padding-left:max(20px, env(safe-area-inset-left, 0px));padding-right:max(20px, env(safe-area-inset-right, 0px));
+  padding-block:20px 40px}
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+header div{display:flex;flex-direction:column;gap:2px}
+.eyebrow{font-size:13px;color:var(--sub)}
+h1{font-family:var(--display);font-weight:400;font-size:32px;line-height:1.15}
+h2{font-size:14px;color:var(--sub);font-weight:600}
+.muted{color:var(--sub)}
+.modes{display:flex;background:var(--field);border-radius:12px;padding:4px;gap:4px}
+.modes button{flex:1;padding:9px 4px;border-radius:9px;font-size:14px;font-weight:600;color:var(--sub)}
+.modes button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.rules{background:var(--key-soft);border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:6px;font-size:14px}
+.rules b{color:var(--key)}
+.rules ul{padding-left:18px;display:flex;flex-direction:column;gap:2px}
+.rules button{align-self:flex-end;font-weight:700;color:var(--key);font-size:14px}
+
+.board{display:flex;flex-direction:column;gap:6px}
+.row{display:grid;grid-template-columns:24px repeat(3,44px) 1fr;gap:8px;align-items:center}
+.row .no{font-size:12px;color:var(--sub);text-align:right;font-variant-numeric:tabular-nums}
+.cell{height:44px;border-radius:10px;display:grid;place-items:center;font-family:var(--display);font-size:26px;background:var(--card);border:1.5px solid var(--line)}
+.row.empty .cell{background:transparent;border-style:dashed}
+.hint{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+.chip{font-size:13px;font-weight:700;padding:4px 10px;border-radius:999px;white-space:nowrap}
+.chip.s{background:var(--key-soft);color:var(--key)}
+.chip.b{background:var(--ball-soft);color:var(--ball)}
+.chip.o{background:var(--out-soft);color:var(--out)}
+.row.current .cell{border-color:var(--key)}
+.row.current .cell.filled{background:var(--key-soft)}
+.msg{min-height:22px;text-align:center;font-size:14px;font-weight:600;color:var(--bad)}
+
+.keypad{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.keypad button{height:52px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-family:var(--display);font-size:24px;font-variant-numeric:tabular-nums}
+.keypad button:disabled{opacity:.35;cursor:default}
+.keypad button.wide{grid-column:span 2;font-family:var(--body);font-size:16px;font-weight:700}
+.keypad button.go{background:var(--key);color:var(--key-ink);border-color:var(--key)}
+.keypad button.used{background:var(--field);color:var(--sub)}
+
+.result{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:12px;text-align:center}
+.result .big{font-family:var(--display);font-size:30px;line-height:1.2}
+.result .secret{display:flex;gap:8px;justify-content:center}
+.result .secret span{width:48px;height:56px;border-radius:12px;background:var(--key);color:var(--key-ink);display:grid;place-items:center;font-family:var(--display);font-size:32px}
+.grid-share{font-size:20px;line-height:1.3;letter-spacing:2px}
+.btn{width:100%;padding:15px;border-radius:14px;font-weight:700;font-size:16px;background:var(--key);color:var(--key-ink)}
+.btn.ghost{background:var(--key-soft);color:var(--key)}
+.btns{display:flex;gap:10px}
+.stats{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.nums{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center}
+.nums b{display:block;font-family:var(--display);font-weight:400;font-size:26px;font-variant-numeric:tabular-nums}
+.nums span{font-size:12px;color:var(--sub)}
+.dist{display:flex;flex-direction:column;gap:4px}
+.dr{display:grid;grid-template-columns:16px 1fr;gap:8px;align-items:center;font-size:12px;font-variant-numeric:tabular-nums}
+.dr i{display:block;height:18px;border-radius:5px;background:var(--out-soft);color:var(--ink);font-style:normal;font-weight:700;font-size:11px;text-align:right;padding:1px 6px;min-width:22px}
+.dr i.hot{background:var(--key);color:var(--key-ink)}
+.ad{border:1.5px dashed var(--line);border-radius:14px;padding:18px;text-align:center;font-size:13px;color:var(--sub)}
+.more{display:flex;flex-direction:column;gap:8px}
+.more a{display:flex;justify-content:space-between;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;text-decoration:none;font-weight:600}
+.more a span{color:var(--sub);font-weight:500;font-size:14px}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom, 0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1}
+@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.shake{animation:shake .25s 2}
+@media (prefers-reduced-motion: reduce){.shake{animation:none}*{transition:none!important}}
+</style>
+</head>
+<body>
+<main class="app">
+  <header>
+    <div><span class="eyebrow" id="eyebrow"></span><h1>오늘의 숫자야구</h1></div>
+  </header>
+  <div class="modes" role="group" aria-label="모드">
+    <button data-mode="daily">오늘의 문제</button><button data-mode="practice">연습 모드</button>
+  </div>
+  <section class="rules" id="rules" hidden>
+    <b>이렇게 해요</b>
+    <ul>
+      <li>서로 다른 숫자 3개를 맞혀요. 첫 자리는 1~9, 나머지는 0~9예요.</li>
+      <li>숫자와 자리가 맞으면 <b>스트라이크</b>, 숫자만 맞으면 <span style="color:var(--ball);font-weight:700">볼</span>, 하나도 없으면 아웃이에요.</li>
+      <li>기회는 9번. 오늘의 문제는 모두에게 같고 하루 한 번만 풀 수 있어요.</li>
+    </ul>
+    <button id="rules-ok">알겠어요</button>
+  </section>
+
+  <section class="board" id="board" aria-label="추리 기록" aria-live="polite"></section>
+  <div class="msg" id="msg" role="status"></div>
+  <section class="keypad" id="keypad" aria-label="숫자 입력"></section>
+  <section id="result" hidden></section>
+
+  <section class="stats" id="stats" aria-label="오늘의 문제 기록">
+    <h2>오늘의 문제 기록</h2>
+    <div class="nums" id="nums"></div>
+    <div class="dist" id="dist"></div>
+  </section>
+
+  <!-- 출시할 때 이 자리를 앱인토스 광고(배너)로 바꿔요 -->
+  <div class="ad">광고 자리 (토스에 올릴 때 광고로 바뀌어요)</div>
+
+  <nav class="more" aria-label="다른 앱">
+    <h2>자취 시리즈</h2>
+    <a href="../jachwi-quiz/index.html">오늘의 자취 퀴즈 <span>하루 5문제 →</span></a>
+    <a href="../daily-english/index.html">하루 한 문장 영어 <span>1분 →</span></a>
+    <a href="../dday-stamp/index.html">D-day 도장판 <span>매일 도장 →</span></a>
+  </nav>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const LEN = 3, MAX = 9;
+/* ───────── 날짜 (기기 시간대 기준) ───────── */
+const pad = n => String(n).padStart(2,'0');
+const keyOf = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const dayAt = off => { const d = new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()+off); return d; };
+const TODAY = keyOf(dayAt(0)), YESTERDAY = keyOf(dayAt(-1));
+const t0 = dayAt(0);
+const PUZZLE_NO = Math.floor((Date.UTC(t0.getFullYear(),t0.getMonth(),t0.getDate()) - Date.UTC(2026,11,1)) / 864e5) + 1;
+
+/* ───────── 정답 만들기 ─────────
+   날짜 문자열로 시드를 만들어서, 같은 날이면 누구에게나 같은 정답이 나와요. */
+function seedOf(str){ let h = 2166136261; for(const ch of str){ h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+function mulberry32(a){ return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function makeSecret(rand){
+  const first = 1 + Math.floor(rand()*9);
+  const pool = [0,1,2,3,4,5,6,7,8,9].filter(d => d !== first);
+  const out = [first];
+  while(out.length < LEN){ out.push(pool.splice(Math.floor(rand()*pool.length),1)[0]); }
+  return out.join('');
+}
+const secretFor = dateKey => makeSecret(mulberry32(seedOf('baseball-' + dateKey)));
+
+/* 스트라이크·볼 판정 */
+function judge(secret, guess){
+  let s = 0, b = 0;
+  for(let i=0;i<LEN;i++){ if(guess[i] === secret[i]) s++; else if(secret.includes(guess[i])) b++; }
+  return {s, b};
+}
+
+/* ───────── 저장 ───────── */
+const load = (k, d) => { try{ return JSON.parse(localStorage.getItem(k)) ?? d; }catch(e){ return d; } };
+const put = (k, v) => { try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} };
+let stats = Object.assign({played:0, wins:0, dist:Array(MAX).fill(0), streak:0, best:0, lastWin:null}, load('bb-stats', {}));
+let daily = load('bb-daily', null);
+if(!daily || daily.date !== TODAY) daily = {date:TODAY, guesses:[], done:false, won:false};
+let practice = {secret: makeSecret(Math.random), guesses:[], done:false, won:false};
+let mode = 'daily', input = '';
+const game = () => mode === 'daily' ? daily : practice;
+const secret = () => mode === 'daily' ? secretFor(TODAY) : practice.secret;
+
+/* ───────── 화면 ───────── */
+const $ = id => document.getElementById(id);
+function hintHtml({s,b}){
+  if(!s && !b) return '<span class="chip o">아웃</span>';
+  return (s?`<span class="chip s">${s} 스트라이크</span>`:'') + (b?`<span class="chip b">${b} 볼</span>`:'');
+}
+function render(){
+  const g = game();
+  $('eyebrow').textContent = mode === 'daily' ? `${t0.getMonth()+1}월 ${t0.getDate()}일 · 제${PUZZLE_NO}회` : '연습 모드 · 기록에 남지 않아요';
+  document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+  let rows = '';
+  for(let i=0;i<MAX;i++){
+    const guess = g.guesses[i];
+    if(guess){
+      rows += `<div class="row"><span class="no">${i+1}</span>${[...guess].map(d=>`<span class="cell">${d}</span>`).join('')}<span class="hint">${hintHtml(judge(secret(), guess))}</span></div>`;
+    } else if(i === g.guesses.length && !g.done){
+      rows += `<div class="row current" id="cur"><span class="no">${i+1}</span>${[0,1,2].map(j=>`<span class="cell ${input[j]?'filled':''}">${input[j]||''}</span>`).join('')}<span class="hint"></span></div>`;
+    } else if(!g.done && i < g.guesses.length + 3){
+      rows += `<div class="row empty"><span class="no">${i+1}</span><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="hint"></span></div>`;
+    }
+  }
+  $('board').innerHTML = rows;
+  $('keypad').hidden = g.done;
+  renderKeys();
+  renderResult();
+  renderStats();
+}
+function renderKeys(){
+  const digits = [1,2,3,4,5,6,7,8,9,0];
+  $('keypad').innerHTML = digits.map(d => {
+    const off = input.includes(String(d)) || input.length >= LEN || (input.length === 0 && d === 0);
+    return `<button data-d="${d}" ${off?'disabled':''} aria-label="${d}">${d}</button>`;
+  }).join('') + `<button class="wide" data-k="del" ${input?'':'disabled'}>지우기</button><button class="wide go" data-k="ok" ${input.length===LEN?'':'disabled'}>확인</button><button class="used" data-k="clear" ${input?'':'disabled'} aria-label="모두 지우기">↺</button>`;
+}
+function shareGrid(g){
+  const sec = secret();
+  return g.guesses.map(gu => [...gu].map((d,i)=> d===sec[i]?'🟢':sec.includes(d)?'🟡':'⚪').join('')).join('\n');
+}
+function renderResult(){
+  const g = game(), r = $('result');
+  if(!g.done){ r.hidden = true; return; }
+  r.hidden = false;
+  const n = g.guesses.length;
+  r.innerHTML = `<div class="result">
+    <span class="muted">${g.won ? (mode==='daily'?'오늘의 문제를 맞혔어요':'연습 문제를 맞혔어요') : '아쉽게 9번을 다 썼어요'}</span>
+    <div class="big">${g.won ? `${n}번 만에 정답!` : '정답은 이거였어요'}</div>
+    <div class="secret">${[...secret()].map(d=>`<span>${d}</span>`).join('')}</div>
+    ${mode==='daily' ? `<div class="grid-share" aria-label="결과 모양">${shareGrid(g).replace(/\n/g,'<br>')}</div>
+      <p class="muted">내일 새 문제가 열려요. 연습 모드는 계속 할 수 있어요.</p>
+      <div class="btns"><button class="btn" id="share">결과 복사하기</button></div>`
+    : `<div class="btns"><button class="btn" id="again">새 연습 문제</button></div>`}
+  </div>`;
+  const sh = $('share'); if(sh) sh.onclick = copyResult;
+  const ag = $('again'); if(ag) ag.onclick = () => { practice = {secret: makeSecret(Math.random), guesses:[], done:false, won:false}; input=''; render(); };
+}
+function renderStats(){
+  const winPct = stats.played ? Math.round(stats.wins / stats.played * 100) : 0;
+  const streakNow = (stats.lastWin === TODAY || stats.lastWin === YESTERDAY) ? stats.streak : 0;
+  $('nums').innerHTML = `<div><b>${stats.played}</b><span>푼 날</span></div><div><b>${winPct}%</b><span>정답률</span></div><div><b>${streakNow}</b><span>연속 정답</span></div><div><b>${stats.best}</b><span>최고 연속</span></div>`;
+  const max = Math.max(1, ...stats.dist);
+  const mine = daily.done && daily.won ? daily.guesses.length : 0;
+  $('dist').innerHTML = stats.dist.map((c,i)=>`<div class="dr"><span>${i+1}</span><i class="${mine===i+1?'hot':''}" style="width:${Math.max(8, c/max*100)}%">${c}</i></div>`).join('');
+}
+
+/* ───────── 입력 처리 ───────── */
+function press(d){
+  const g = game(); if(g.done) return;
+  d = String(d);
+  if(input.length >= LEN || input.includes(d) || (input.length === 0 && d === '0')) return;
+  input += d; $('msg').textContent = ''; render();
+}
+function del(){ input = input.slice(0,-1); render(); }
+function submit(){
+  const g = game(); if(g.done) return;
+  if(input.length < LEN){ say('숫자 3개를 넣어 주세요'); return; }
+  if(g.guesses.includes(input)){ say('이미 넣어 본 숫자예요'); return; }
+  g.guesses.push(input);
+  const {s} = judge(secret(), input);
+  input = '';
+  if(s === LEN){ g.done = true; g.won = true; }
+  else if(g.guesses.length >= MAX){ g.done = true; g.won = false; }
+  if(mode === 'daily'){
+    if(g.done) recordDaily(g);
+    put('bb-daily', daily);
+  }
+  render();
+  if(g.done) $('result').scrollIntoView({behavior:'smooth', block:'start'});
+}
+function recordDaily(g){
+  stats.played++;
+  if(g.won){
+    stats.wins++;
+    stats.dist[g.guesses.length-1]++;
+    stats.streak = stats.lastWin === YESTERDAY ? stats.streak + 1 : 1;
+    stats.best = Math.max(stats.best, stats.streak);
+    stats.lastWin = TODAY;
+  } else stats.streak = 0;
+  put('bb-stats', stats);
+}
+function say(m){ $('msg').textContent = m; const c = $('cur'); if(c){ c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); } }
+
+$('keypad').addEventListener('click', e => {
+  const b = e.target.closest('button'); if(!b || b.disabled) return;
+  if(b.dataset.d) press(b.dataset.d);
+  else if(b.dataset.k === 'del') del();
+  else if(b.dataset.k === 'clear'){ input=''; render(); }
+  else if(b.dataset.k === 'ok') submit();
+});
+document.addEventListener('keydown', e => {
+  if(e.metaKey || e.ctrlKey || e.altKey) return;
+  if(/^[0-9]$/.test(e.key)) press(e.key);
+  else if(e.key === 'Backspace') del();
+  else if(e.key === 'Enter'){ if(document.activeElement && document.activeElement.tagName === 'BUTTON' && !document.activeElement.closest('#keypad')) return; e.preventDefault(); submit(); }
+});
+document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { mode = b.dataset.mode; input = ''; $('msg').textContent=''; render(); });
+
+function copyResult(){
+  const g = daily;
+  const text = `오늘의 숫자야구 제${PUZZLE_NO}회 ${g.won ? g.guesses.length : 'X'}/${MAX}\n${shareGrid(g)}`;
+  // 토스에 올릴 때는 앱인토스 공유 기능으로 바꿔요.
+  if(navigator.clipboard) navigator.clipboard.writeText(text).then(()=>toast('결과를 복사했어요'), ()=>toast('복사하지 못했어요'));
+  else toast('복사하지 못했어요');
+}
+let tt;
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(tt); tt=setTimeout(()=>t.classList.remove('show'),1800); }
+
+/* 처음 온 사람에게만 규칙을 보여줘요 */
+if(!load('bb-seen-rules', false)) $('rules').hidden = false;
+$('rules-ok').onclick = () => { $('rules').hidden = true; put('bb-seen-rules', true); };
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>적금·예금 이자 계산기</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<style>
+/* layout: one phone-width column. 조건 입력 → 만기 명세서 → 달마다 쌓이는 막대.
+   막대는 원금(진한 색)과 이자(밝은 색) 두 층이에요. */
+:root{
+  --bg:#F6F8F7; --card:#FFFFFF; --ink:#16201E; --sub:#5F6B68; --line:#E1E7E5; --field:#F1F4F3;
+  --key:#0F8A7C; --key-ink:#FFFFFF; --key-soft:#E2F3F0;
+  --warn:#B5522B; --warn-soft:#FBEBE3; --int:#8FD3C8;
+  --display:'Do Hyeon','IBM Plex Sans KR','Apple SD Gothic Neo',sans-serif;
+  --body:'IBM Plex Sans KR','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0F1514; --card:#18211F; --ink:#E8EFED; --sub:#97A5A1; --line:#2A3633; --field:#212B29;
+  --key:#3CC2B1; --key-ink:#06211D; --key-soft:#14332E;
+  --warn:#EE9670; --warn-soft:#3A2218; --int:#2A7F75; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0F1514; --card:#18211F; --ink:#E8EFED; --sub:#97A5A1; --line:#2A3633; --field:#212B29;
+  --key:#3CC2B1; --key-ink:#06211D; --key-soft:#14332E;
+  --warn:#EE9670; --warn-soft:#3A2218; --int:#2A7F75; color-scheme:dark}
+
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html,body{min-height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.55;
+  word-break:keep-all;overflow-wrap:anywhere;-webkit-font-smoothing:antialiased}
+button,input,a{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer}
+:focus-visible{outline:2px solid var(--key);outline-offset:2px;border-radius:10px}
+.app{max-width:460px;margin:0 auto;display:flex;flex-direction:column;gap:16px;
+  padding-left:max(20px, env(safe-area-inset-left, 0px));padding-right:max(20px, env(safe-area-inset-right, 0px));
+  padding-block:24px 40px}
+header{display:flex;flex-direction:column;gap:6px}
+h1{font-family:var(--display);font-weight:400;font-size:34px;line-height:1.2}
+h2{font-size:14px;color:var(--sub);font-weight:600}
+.muted{color:var(--sub)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:14px}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.field label,.field .lb{font-size:13px;color:var(--sub);font-weight:600;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.box{display:flex;align-items:center;background:var(--field);border-radius:12px;padding:0 12px;min-height:52px}
+.box input{flex:1;min-width:0;border:0;background:none;font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;padding:10px 0}
+.box input:focus{outline:none}
+.box:focus-within{box-shadow:0 0 0 2px var(--key)}
+.box span{color:var(--sub);margin-left:4px}
+.mini{font-size:12px;font-weight:700;color:var(--key);background:var(--key-soft);padding:3px 9px;border-radius:999px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.step{display:flex;align-items:center;background:var(--field);border-radius:12px;min-height:52px}
+.step button{width:44px;height:52px;font-size:22px;color:var(--sub);flex:none}
+.step output{flex:1;text-align:center;font-weight:600;font-size:18px;font-variant-numeric:tabular-nums}
+.seg{display:flex;background:var(--field);border-radius:12px;padding:4px;gap:4px}
+.seg button{flex:1;padding:10px 4px;border-radius:9px;font-size:14px;font-weight:600;color:var(--sub)}
+.seg button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.note{font-size:13px;color:var(--sub)}
+.flag{border-radius:12px;padding:10px 12px;font-size:14px;font-weight:600}
+.flag.ok{background:var(--key-soft);color:var(--key)}
+.flag.no{background:var(--warn-soft);color:var(--warn)}
+
+/* pay slip */
+.slip{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.slip .top{padding:18px 16px 14px;display:flex;flex-direction:column;gap:2px;border-bottom:1px dashed var(--line)}
+.slip .top b{font-family:var(--display);font-weight:400;font-size:40px;line-height:1.15;color:var(--key);font-variant-numeric:tabular-nums}
+.lines{padding:12px 16px 16px;display:flex;flex-direction:column;gap:8px}
+.ln{display:flex;justify-content:space-between;gap:12px;font-size:15px}
+.ln span{color:var(--sub)}
+.ln b{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ln.sum{border-top:1px solid var(--line);padding-top:10px;font-size:16px}
+.ln.sum span{color:var(--ink);font-weight:700}
+.ln.minus b{color:var(--warn)}
+details{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+summary{font-weight:700;cursor:pointer}
+details ul{margin-top:10px;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:14px}
+.ad{border:1.5px dashed var(--line);border-radius:14px;padding:18px;text-align:center;font-size:13px;color:var(--sub)}
+.more{display:flex;flex-direction:column;gap:8px}
+.more a{display:flex;justify-content:space-between;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;text-decoration:none;font-weight:600}
+.more a span{color:var(--sub);font-weight:500;font-size:14px}
+
+.presets{display:flex;gap:6px;flex-wrap:wrap}
+.presets button{padding:6px 12px;border-radius:999px;background:var(--field);font-size:14px;font-weight:600;color:var(--sub)}
+.presets button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.chart{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.legend{display:flex;gap:14px;font-size:13px;color:var(--sub)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.bars{display:flex;align-items:flex-end;gap:2px;height:140px;border-bottom:1px solid var(--line)}
+.bar{flex:1;min-width:0;display:flex;flex-direction:column-reverse;border-radius:3px 3px 0 0;overflow:hidden}
+.bar .p{background:var(--key)}
+.bar .i{background:var(--int)}
+.axis{display:flex;justify-content:space-between;font-size:12px;color:var(--sub);font-variant-numeric:tabular-nums}
+.ln.plus b{color:var(--key)}
+</style>
+</head>
+<body>
+<main class="app">
+  <header>
+    <h1>적금·예금 이자 계산기</h1>
+    <p class="muted">넣을 돈, 기간, 금리를 넣으면 세금을 뗀 뒤 실제로 받는 이자와 만기 금액을 알려줘요.</p>
+  </header>
+
+  <section class="panel" aria-label="상품 조건">
+    <div class="seg" role="group" aria-label="상품 종류">
+      <button data-mode="saving">적금 (매달 넣기)</button><button data-mode="deposit">예금 (한 번에 넣기)</button>
+    </div>
+    <div class="field"><label for="amount" id="amountLabel"></label>
+      <div class="box"><input id="amount" inputmode="numeric" placeholder="0"><span>원</span></div></div>
+    <div class="grid">
+      <div class="field"><span class="lb">기간</span>
+        <div class="step"><button data-d="-1" aria-label="기간 줄이기">−</button><output id="months"></output><button data-d="1" aria-label="기간 늘리기">+</button></div></div>
+      <div class="field"><label for="rate">연 금리</label>
+        <div class="box"><input id="rate" inputmode="decimal" placeholder="0"><span>%</span></div></div>
+    </div>
+    <div class="presets" role="group" aria-label="기간 빠르게 고르기">
+      <button data-m="6">6개월</button><button data-m="12">1년</button><button data-m="24">2년</button><button data-m="36">3년</button>
+    </div>
+    <div class="field"><span class="lb">이자 방식</span>
+      <div class="seg" role="group" aria-label="이자 방식"><button data-kind="simple">단리</button><button data-kind="compound">월복리</button></div></div>
+    <div class="field"><span class="lb">세금</span>
+      <div class="seg" role="group" aria-label="과세"><button data-tax="normal">일반과세 15.4%</button><button data-tax="free">비과세</button></div></div>
+  </section>
+
+  <section class="slip" aria-live="polite">
+    <div class="top"><span class="muted">만기에 받는 돈 (세후)</span><b id="total">0원</b></div>
+    <div class="lines" id="lines"></div>
+  </section>
+
+  <section class="chart" aria-label="달마다 쌓이는 금액">
+    <h2>달마다 쌓이는 금액</h2>
+    <div class="legend"><span><i style="background:var(--key)"></i>원금</span><span><i style="background:var(--int)"></i>이자 (세전)</span></div>
+    <div class="bars" id="bars"></div>
+    <div class="axis"><span>1개월</span><span id="axisEnd"></span></div>
+  </section>
+
+  <details>
+    <summary>이자, 이렇게 계산해요</summary>
+    <ul>
+      <li>적금은 매달 넣은 돈마다 남은 기간만큼만 이자가 붙어요. 그래서 같은 금리라도 예금보다 이자가 적어요.</li>
+      <li>적금 단리 이자 = 월 납입액 × 연 금리 ÷ 12 × n(n+1)/2 (n = 개월 수).</li>
+      <li>예금 단리 이자 = 넣은 돈 × 연 금리 × 개월 수 ÷ 12.</li>
+      <li>월복리는 매달 붙은 이자에도 다음 달 이자가 붙는 방식으로 계산했어요.</li>
+      <li>일반과세는 이자소득세 14%와 지방소득세 1.4%를 합친 15.4%예요. 은행처럼 10원 미만은 버리고 계산했어요.</li>
+      <li>은행마다 이자 계산 방식(일 단위 계산, 우대금리 조건 등)이 달라서 실제 금액과 조금 다를 수 있어요.</li>
+    </ul>
+  </details>
+
+  <!-- 출시할 때 이 자리를 앱인토스 광고(배너)로 바꿔요 -->
+  <div class="ad">광고 자리 (토스에 올릴 때 광고로 바뀌어요)</div>
+
+  <nav class="more" aria-label="다른 앱">
+    <h2>자취 시리즈</h2>
+    <a href="../weekly-pay/index.html">알바 주휴수당 계산기 <span>이번 달 월급 →</span></a>
+    <a href="../severance-pay/index.html">퇴직금 계산기 <span>1년 일했다면 →</span></a>
+    <a href="../unit-price/index.html">뭐가 더 쌀까 <span>단위가격 비교 →</span></a>
+  </nav>
+</main>
+
+<script>
+const won = n => Math.round(n).toLocaleString('ko-KR');
+const floor10 = n => Math.floor(n / 10) * 10;
+
+/* 만기까지 m개월 동안의 원금과 세전 이자 */
+function interest({mode, amount, months:m, rate, kind}){
+  const r = rate / 100, mr = r / 12;
+  let principal, gross;
+  if(mode === 'saving'){
+    principal = amount * m;
+    if(kind === 'simple') gross = amount * mr * m * (m + 1) / 2;
+    else { gross = 0; for(let k = 1; k <= m; k++) gross += amount * (Math.pow(1 + mr, m - k + 1) - 1); }
+  } else {
+    principal = amount;
+    gross = kind === 'simple' ? amount * r * m / 12 : amount * (Math.pow(1 + mr, m) - 1);
+  }
+  return {principal, gross: Math.floor(gross)};
+}
+function calc(o){
+  const {principal, gross} = interest(o);
+  // 소득세 14%, 지방소득세는 소득세의 10%. 각각 10원 미만 절사.
+  const incomeTax = o.tax === 'normal' ? floor10(gross * 0.14) : 0;
+  const localTax = o.tax === 'normal' ? floor10(incomeTax * 0.1) : 0;
+  const tax = incomeTax + localTax;
+  return {principal, gross, incomeTax, localTax, tax, net: gross - tax, total: principal + gross - tax};
+}
+
+let s = {mode:'saving', amount:300000, months:12, rate:'3.5', kind:'simple', tax:'normal'};
+try{ Object.assign(s, JSON.parse(localStorage.getItem('savings-interest')) || {}); }catch(e){}
+const persist = () => { try{ localStorage.setItem('savings-interest', JSON.stringify(s)); }catch(e){} };
+
+const $ = id => document.getElementById(id);
+function render(){
+  document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === s.mode)));
+  document.querySelectorAll('[data-kind]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.kind === s.kind)));
+  document.querySelectorAll('[data-tax]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tax === s.tax)));
+  document.querySelectorAll('[data-m]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.m === s.months)));
+  $('amountLabel').textContent = s.mode === 'saving' ? '매달 넣는 돈' : '처음에 넣는 돈';
+  $('amount').value = s.amount ? won(s.amount) : '';
+  $('months').textContent = s.months >= 12 && s.months % 12 === 0 ? `${s.months/12}년` : `${s.months}개월`;
+  if(document.activeElement !== $('rate')) $('rate').value = s.rate;
+  update();
+}
+
+function update(){
+  const rate = parseFloat(s.rate) || 0;
+  const o = {mode:s.mode, amount:s.amount||0, months:s.months, rate, kind:s.kind, tax:s.tax};
+  const r = calc(o);
+  $('total').textContent = won(r.total) + '원';
+  $('lines').innerHTML = `
+    <div class="ln"><span>${s.mode==='saving' ? `원금 (${won(s.amount||0)}원 × ${s.months}개월)` : '원금'}</span><b>${won(r.principal)}원</b></div>
+    <div class="ln plus"><span>세전 이자 (연 ${rate}%, ${s.kind==='simple'?'단리':'월복리'})</span><b>+${won(r.gross)}원</b></div>
+    ${s.tax==='normal' ? `<div class="ln minus"><span>이자소득세 14% + 지방소득세 1.4%</span><b>−${won(r.tax)}원</b></div>` : ''}
+    <div class="ln sum"><span>세후 이자</span><b>${won(r.net)}원</b></div>
+    <div class="ln"><span>원금 대비 실제 수익률</span><b>${r.principal ? (r.net / r.principal * 100).toFixed(2) : '0.00'}%</b></div>`;
+
+  // 막대: 달마다 원금과 세전 이자
+  const pts = Array.from({length:s.months}, (_, i) => interest({...o, months:i+1}));
+  const max = Math.max(1, ...pts.map(p => p.principal + p.gross));
+  $('bars').innerHTML = pts.map((p, i) =>
+    `<div class="bar" style="height:${(p.principal + p.gross) / max * 100}%" title="${i+1}개월: ${won(p.principal + p.gross)}원">
+      <span class="p" style="height:${p.principal / (p.principal + p.gross || 1) * 100}%"></span>
+      <span class="i" style="height:${p.gross / (p.principal + p.gross || 1) * 100}%"></span></div>`).join('');
+  $('axisEnd').textContent = `${s.months}개월 · ${won(pts[pts.length-1].principal + pts[pts.length-1].gross)}원`;
+  persist();
+}
+
+$('amount').addEventListener('input', e => {
+  const d = e.target.value.replace(/\D/g,'').slice(0,11);
+  s.amount = +d || 0; e.target.value = d ? won(s.amount) : ''; update();
+});
+$('rate').addEventListener('input', e => {
+  let v = e.target.value.replace(/[^\d.]/g,''); const p = v.split('.'); if(p.length > 2) v = p[0]+'.'+p.slice(1).join('');
+  if(parseFloat(v) > 30) v = '30';
+  e.target.value = v; s.rate = v; update();
+});
+document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { s.mode = b.dataset.mode; if(s.mode==='deposit' && s.amount < 1000000) s.amount = 10000000; if(s.mode==='saving' && s.amount > 5000000) s.amount = 300000; render(); });
+document.querySelectorAll('[data-kind]').forEach(b => b.onclick = () => { s.kind = b.dataset.kind; render(); });
+document.querySelectorAll('[data-tax]').forEach(b => b.onclick = () => { s.tax = b.dataset.tax; render(); });
+document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { s.months = +b.dataset.m; render(); });
+document.querySelectorAll('.step button').forEach(b => b.onclick = () => { s.months = Math.min(60, Math.max(1, s.months + +b.dataset.d)); render(); });
+render();
+</script>
+</body>
+</html>

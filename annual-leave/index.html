@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>연차 계산기</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<style>
+/* layout: one phone-width column. 입사일 on top, the result card states 지금 쓸 수 있는 연차
+   in the key colour, then the first-year monthly timeline and the year-by-year table (1–21년). */
+:root{
+  --bg:#F6F8F7; --card:#FFFFFF; --ink:#16201E; --sub:#5F6B68; --line:#E1E7E5; --field:#F1F4F3;
+  --key:#0F8A7C; --key-ink:#FFFFFF; --key-soft:#E2F3F0;
+  --warn:#B5522B; --warn-soft:#FBEBE3;
+  --display:'Do Hyeon','IBM Plex Sans KR','Apple SD Gothic Neo',sans-serif;
+  --body:'IBM Plex Sans KR','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0F1514; --card:#18211F; --ink:#E8EFED; --sub:#97A5A1; --line:#2A3633; --field:#212B29;
+  --key:#3CC2B1; --key-ink:#06211D; --key-soft:#14332E;
+  --warn:#EE9670; --warn-soft:#3A2218; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0F1514; --card:#18211F; --ink:#E8EFED; --sub:#97A5A1; --line:#2A3633; --field:#212B29;
+  --key:#3CC2B1; --key-ink:#06211D; --key-soft:#14332E;
+  --warn:#EE9670; --warn-soft:#3A2218; color-scheme:dark}
+
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html,body{min-height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.55;
+  word-break:keep-all;overflow-wrap:anywhere;-webkit-font-smoothing:antialiased}
+button,input,a{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer}
+:focus-visible{outline:2px solid var(--key);outline-offset:2px;border-radius:10px}
+.app{max-width:460px;margin:0 auto;display:flex;flex-direction:column;gap:16px;
+  padding-left:max(20px, env(safe-area-inset-left, 0px));padding-right:max(20px, env(safe-area-inset-right, 0px));
+  padding-block:24px 40px}
+header{display:flex;flex-direction:column;gap:6px}
+h1{font-family:var(--display);font-weight:400;font-size:34px;line-height:1.2}
+h2{font-size:14px;color:var(--sub);font-weight:600}
+h3{font-size:15px;font-weight:700}
+.muted{color:var(--sub)}
+.note{font-size:13px;color:var(--sub)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.field label{font-size:13px;color:var(--sub);font-weight:600;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.box{display:flex;align-items:center;background:var(--field);border-radius:12px;padding:0 12px;min-height:52px}
+.box input{flex:1;min-width:0;border:0;background:none;font-size:19px;font-weight:600;font-variant-numeric:tabular-nums;padding:10px 0}
+.box input:focus{outline:none}
+.box:focus-within{box-shadow:0 0 0 2px var(--key)}
+.mini{font-size:12px;font-weight:700;color:var(--key);background:var(--key-soft);padding:3px 9px;border-radius:999px}
+.flag{border-radius:12px;padding:10px 12px;font-size:14px;font-weight:600}
+.flag.no{background:var(--warn-soft);color:var(--warn)}
+
+/* result */
+.slip{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.slip .top{padding:18px 16px 14px;display:flex;flex-direction:column;gap:2px;border-bottom:1px dashed var(--line)}
+.slip .top b{font-family:var(--display);font-weight:400;font-size:44px;line-height:1.1;color:var(--key);font-variant-numeric:tabular-nums}
+.lines{padding:12px 16px 16px;display:flex;flex-direction:column;gap:8px}
+.ln{display:flex;justify-content:space-between;gap:12px;font-size:15px}
+.ln span{color:var(--sub)}
+.ln b{font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+.ln.sum{border-top:1px solid var(--line);padding-top:10px}
+
+/* first-year timeline */
+.tl{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.mo{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 2px;border-radius:12px;background:var(--field);font-size:12px;color:var(--sub);font-variant-numeric:tabular-nums}
+.mo b{font-size:15px;color:var(--ink)}
+.mo.done{background:var(--key-soft)}
+.mo.done b{color:var(--key)}
+.mo.big{grid-column:span 2;background:var(--ink);color:var(--bg)}
+.mo.big b{color:var(--bg)}
+
+/* year table */
+.tbl{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.tbl th{font-size:12px;color:var(--sub);font-weight:600;text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}
+.tbl td{padding:7px 4px;border-bottom:1px solid var(--line)}
+.tbl td:last-child,.tbl th:last-child{text-align:right}
+.tbl tr.now td{background:var(--key-soft);font-weight:700;color:var(--key)}
+.bar{display:inline-block;height:8px;border-radius:99px;background:var(--key);vertical-align:middle;opacity:.6}
+details{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+summary{font-weight:700;cursor:pointer}
+details ul{margin-top:10px;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:14px}
+.ad{border:1.5px dashed var(--line);border-radius:14px;padding:18px;text-align:center;font-size:13px;color:var(--sub)}
+.more{display:flex;flex-direction:column;gap:8px}
+.more a{display:flex;justify-content:space-between;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;text-decoration:none;font-weight:600}
+.more a span{color:var(--sub);font-weight:500;font-size:14px}
+</style>
+</head>
+<body>
+<main class="app">
+  <header>
+    <h1>연차 계산기</h1>
+    <p class="muted">입사일만 넣으면 지금까지 생긴 연차와 앞으로 받을 연차를 근로기준법 기준으로 알려줘요.</p>
+  </header>
+
+  <section class="panel" aria-label="입사일">
+    <div class="field">
+      <label for="hire">입사일 <span class="mini" id="exampleTag" hidden>예시</span></label>
+      <div class="box"><input type="date" id="hire"></div>
+    </div>
+    <p class="note">입사일 기준으로 계산해요. 회사가 1월 1일 기준(회계연도)으로 관리하면 실제 일수가 다를 수 있어요.</p>
+    <div class="flag no" id="flag" hidden></div>
+  </section>
+
+  <section class="slip" aria-live="polite">
+    <div class="top"><span class="muted" id="topLabel"></span><b id="big">-</b></div>
+    <div class="lines" id="lines"></div>
+  </section>
+
+  <section class="panel" aria-label="입사 첫해">
+    <h3>입사 첫해: 한 달 개근할 때마다 1일</h3>
+    <div class="tl" id="tl"></div>
+    <p class="note">첫해에 생긴 연차(최대 11일)는 입사 1년이 되는 날까지 써야 해요.</p>
+  </section>
+
+  <section class="panel" aria-label="근속 연수별 연차">
+    <h3>근속 연수별 연차</h3>
+    <div style="overflow-x:auto"><table class="tbl"><thead><tr><th>근속</th><th>생기는 날</th><th></th><th>연차</th></tr></thead><tbody id="tbody"></tbody></table></div>
+  </section>
+
+  <details>
+    <summary>연차, 이렇게 생겨요 (근로기준법 제60조)</summary>
+    <ul>
+      <li>입사 1년 미만이거나 1년 동안 80% 미만 출근했다면, 1개월 개근할 때마다 1일이 생겨요. 첫해에는 최대 11일이에요.</li>
+      <li>1년 동안 80% 이상 출근하면 15일이 생겨요. 첫해 11일과는 따로라서, 입사 후 2년 동안 최대 26일이 돼요.</li>
+      <li>3년 이상 일하면 첫 1년을 넘는 근속 2년마다 1일씩 늘어나요. 공식은 15 + (근속연수 − 1) ÷ 2(소수점 버림)이고, 최대 25일이에요.</li>
+      <li>15일은 1년을 다 채운 다음 날에도 재직 중이어야 생긴다는 판례가 있어요. 딱 1년만 일하고 그만두면 15일은 생기지 않을 수 있어요.</li>
+      <li>상시 근로자 5인 미만 사업장에는 연차 규정이 적용되지 않아요.</li>
+      <li>회사 취업규칙이 법보다 더 많이 주는 경우에는 회사 규정을 따라요.</li>
+    </ul>
+  </details>
+
+  <!-- 출시할 때 이 자리를 앱인토스 광고(배너)로 바꿔요 -->
+  <div class="ad">광고 자리 (토스에 올릴 때 광고로 바뀌어요)</div>
+
+  <nav class="more" aria-label="다른 앱">
+    <h2>자취 시리즈</h2>
+    <a href="../weekly-pay/index.html">알바 주휴수당 계산기 <span>월급 계산 →</span></a>
+    <a href="../dday-stamp/index.html">D-day 도장판 <span>휴가까지 →</span></a>
+    <a href="../settle-up/index.html">누가 얼마 보내 <span>모임 정산 →</span></a>
+  </nav>
+</main>
+
+<script>
+/* ───────── 날짜 계산 (모두 로컬 날짜, 시간은 0시로) ───────── */
+const pad = n => String(n).padStart(2,'0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); };
+const dot = d => `${d.getFullYear()}.${pad(d.getMonth()+1)}.${pad(d.getDate())}`;
+/* n개월 뒤 같은 날. 그 달에 그 날이 없으면 말일로 (1/31 → 2/28) */
+function addMonths(d, n){
+  const t = new Date(d.getFullYear(), d.getMonth()+n, 1);
+  const last = new Date(t.getFullYear(), t.getMonth()+1, 0).getDate();
+  t.setDate(Math.min(d.getDate(), last));
+  return t;
+}
+/* hire부터 today까지 다 채운 개월 수 */
+function fullMonths(hire, today){
+  let m = (today.getFullYear()-hire.getFullYear())*12 + today.getMonth()-hire.getMonth();
+  while(m > 0 && addMonths(hire, m) > today) m--;
+  while(addMonths(hire, m+1) <= today) m++;
+  return Math.max(0, m);
+}
+/* 근속 n년을 채웠을 때 생기는 연차 (n ≥ 1) */
+const leaveFor = n => Math.min(25, 15 + Math.floor((n - 1) / 2));
+
+/* 핵심 계산 (테스트하기 쉽게 화면과 분리) */
+function calc(hireStr, todayStr){
+  const hire = parse(hireStr), today = parse(todayStr);
+  if(hire > today) return {future:true};
+  const months = fullMonths(hire, today);
+  const years = Math.floor(months / 12);
+  // 이번 근속연차 동안 쓸 수 있는 연차
+  const firstYear = Math.min(11, months);            // 1년 미만: 개근한 달 수 (최대 11)
+  const current = years >= 1 ? leaveFor(years) : firstYear;
+  const nextYears = years + 1;
+  const nextDate = addMonths(hire, 12 * nextYears);
+  const lastAnniv = addMonths(hire, 12 * years);
+  const days = Math.round((today - lastAnniv) / 864e5);
+  const remM = months % 12;
+  const remD = Math.round((today - addMonths(hire, months)) / 864e5);
+  return {months, years, remM, remD, current, firstYear, next: leaveFor(nextYears), nextDate,
+    nextMonthDate: years === 0 && months < 11 ? addMonths(hire, months + 1) : null, lastAnniv, days};
+}
+
+/* ───────── 화면 ───────── */
+const $ = id => document.getElementById(id);
+const now = new Date(); now.setHours(0,0,0,0);
+const TODAY = ymd(now);
+let st;
+try{ st = JSON.parse(localStorage.getItem('annual-leave')); }catch(e){}
+if(!st || !st.hire){
+  const ex = addMonths(now, -(12*2 + 5));          // 예시: 2년 5개월 전 입사
+  st = {hire: ymd(ex), example:true};
+}
+const save = () => { try{ localStorage.setItem('annual-leave', JSON.stringify(st)); }catch(e){} };
+
+function render(){
+  $('hire').value = st.hire;
+  $('hire').max = TODAY;
+  $('exampleTag').hidden = !st.example;
+  const r = calc(st.hire, TODAY);
+  const flag = $('flag');
+  if(r.future){
+    flag.hidden = false; flag.textContent = '입사일이 오늘보다 뒤예요. 날짜를 확인해 주세요.';
+    $('topLabel').textContent = ''; $('big').textContent = '-'; $('lines').innerHTML = '';
+    $('tl').innerHTML = ''; $('tbody').innerHTML = ''; return;
+  }
+  flag.hidden = true;
+  const hire = parse(st.hire);
+  const tenure = `${r.years ? r.years+'년 ' : ''}${r.remM}개월 ${r.remD}일`;
+
+  if(r.years === 0){
+    $('topLabel').textContent = '지금까지 생긴 연차 (입사 1년 미만)';
+    $('big').textContent = `${r.current}일`;
+    $('lines').innerHTML = `
+      <div class="ln"><span>근속 기간</span><b>${tenure}</b></div>
+      <div class="ln"><span>개근한 달</span><b>${r.months}개월 → ${r.current}일</b></div>
+      ${r.nextMonthDate ? `<div class="ln"><span>다음 1일이 생기는 날</span><b>${dot(r.nextMonthDate)}</b></div>` : ''}
+      <div class="ln sum"><span>입사 1년이 되는 ${dot(r.nextDate)}</span><b>15일 새로 생겨요</b></div>`;
+  } else {
+    $('topLabel').textContent = `근속 ${r.years}년을 채워서 생긴 연차`;
+    $('big').textContent = `${r.current}일`;
+    $('lines').innerHTML = `
+      <div class="ln"><span>근속 기간</span><b>${tenure}</b></div>
+      <div class="ln"><span>이번 연차가 생긴 날</span><b>${dot(r.lastAnniv)}</b></div>
+      <div class="ln"><span>사용 기간</span><b>${dot(r.lastAnniv)} ~ ${dot(new Date(r.nextDate.getTime() - 864e5))}</b></div>
+      <div class="ln sum"><span>다음 연차 (${dot(r.nextDate)})</span><b>${r.next}일</b></div>`;
+  }
+
+  // 첫해 타임라인: 1~11개월은 1일씩, 12개월째에 15일
+  let tl = '';
+  for(let k=1;k<=11;k++){
+    const d = addMonths(hire, k);
+    tl += `<div class="mo ${d <= now ? 'done' : ''}"><b>+1</b>${k}개월<br>${pad(d.getMonth()+1)}.${pad(d.getDate())}</div>`;
+  }
+  const y1 = addMonths(hire, 12);
+  tl += `<div class="mo big"><b>+15일</b>1년 · ${dot(y1)}</div>`;
+  $('tl').innerHTML = tl;
+
+  // 근속 연수별 표
+  let rows = '';
+  for(let n=1;n<=21;n++){
+    const v = leaveFor(n);
+    rows += `<tr class="${n===r.years?'now':''}"><td>${n}년</td><td>${dot(addMonths(hire, 12*n))}</td><td><span class="bar" style="width:${(v-14)*6}px"></span></td><td>${v}일</td></tr>`;
+  }
+  $('tbody').innerHTML = rows;
+  save();
+}
+
+$('hire').addEventListener('change', e => {
+  if(!e.target.value) return;
+  st = {hire: e.target.value, example:false};
+  render();
+});
+render();
+</script>
+</body>
+</html>

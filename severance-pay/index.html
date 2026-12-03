@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>퇴직금 계산기</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<style>
+/* layout: one phone-width column. 근무 기간과 최근 3개월 급여를 넣으면,
+   아래 명세서가 평균임금 → 퇴직금 순서로 계산 과정을 보여줘요. */
+:root{
+  --bg:#F6F8F7; --card:#FFFFFF; --ink:#16201E; --sub:#5F6B68; --line:#E1E7E5; --field:#F1F4F3;
+  --key:#0F8A7C; --key-ink:#FFFFFF; --key-soft:#E2F3F0;
+  --warn:#B5522B; --warn-soft:#FBEBE3;
+  --display:'Do Hyeon','IBM Plex Sans KR','Apple SD Gothic Neo',sans-serif;
+  --body:'IBM Plex Sans KR','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0F1514; --card:#18211F; --ink:#E8EFED; --sub:#97A5A1; --line:#2A3633; --field:#212B29;
+  --key:#3CC2B1; --key-ink:#06211D; --key-soft:#14332E;
+  --warn:#EE9670; --warn-soft:#3A2218; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0F1514; --card:#18211F; --ink:#E8EFED; --sub:#97A5A1; --line:#2A3633; --field:#212B29;
+  --key:#3CC2B1; --key-ink:#06211D; --key-soft:#14332E;
+  --warn:#EE9670; --warn-soft:#3A2218; color-scheme:dark}
+
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html,body{min-height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.55;
+  word-break:keep-all;overflow-wrap:anywhere;-webkit-font-smoothing:antialiased}
+button,input,a{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer}
+:focus-visible{outline:2px solid var(--key);outline-offset:2px;border-radius:10px}
+.app{max-width:460px;margin:0 auto;display:flex;flex-direction:column;gap:16px;
+  padding-left:max(20px, env(safe-area-inset-left, 0px));padding-right:max(20px, env(safe-area-inset-right, 0px));
+  padding-block:24px 40px}
+header{display:flex;flex-direction:column;gap:6px}
+h1{font-family:var(--display);font-weight:400;font-size:34px;line-height:1.2}
+h2{font-size:14px;color:var(--sub);font-weight:600}
+.muted{color:var(--sub)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:14px}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.field label,.field .lb{font-size:13px;color:var(--sub);font-weight:600;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.box{display:flex;align-items:center;background:var(--field);border-radius:12px;padding:0 12px;min-height:52px}
+.box input{flex:1;min-width:0;border:0;background:none;font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;padding:10px 0}
+.box input:focus{outline:none}
+.box:focus-within{box-shadow:0 0 0 2px var(--key)}
+.box span{color:var(--sub);margin-left:4px}
+.mini{font-size:12px;font-weight:700;color:var(--key);background:var(--key-soft);padding:3px 9px;border-radius:999px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.step{display:flex;align-items:center;background:var(--field);border-radius:12px;min-height:52px}
+.step button{width:44px;height:52px;font-size:22px;color:var(--sub);flex:none}
+.step output{flex:1;text-align:center;font-weight:600;font-size:18px;font-variant-numeric:tabular-nums}
+.seg{display:flex;background:var(--field);border-radius:12px;padding:4px;gap:4px}
+.seg button{flex:1;padding:10px 4px;border-radius:9px;font-size:14px;font-weight:600;color:var(--sub)}
+.seg button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.note{font-size:13px;color:var(--sub)}
+.flag{border-radius:12px;padding:10px 12px;font-size:14px;font-weight:600}
+.flag.ok{background:var(--key-soft);color:var(--key)}
+.flag.no{background:var(--warn-soft);color:var(--warn)}
+
+/* pay slip */
+.slip{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.slip .top{padding:18px 16px 14px;display:flex;flex-direction:column;gap:2px;border-bottom:1px dashed var(--line)}
+.slip .top b{font-family:var(--display);font-weight:400;font-size:40px;line-height:1.15;color:var(--key);font-variant-numeric:tabular-nums}
+.lines{padding:12px 16px 16px;display:flex;flex-direction:column;gap:8px}
+.ln{display:flex;justify-content:space-between;gap:12px;font-size:15px}
+.ln span{color:var(--sub)}
+.ln b{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ln.sum{border-top:1px solid var(--line);padding-top:10px;font-size:16px}
+.ln.sum span{color:var(--ink);font-weight:700}
+.ln.minus b{color:var(--warn)}
+details{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+summary{font-weight:700;cursor:pointer}
+details ul{margin-top:10px;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:14px}
+.ad{border:1.5px dashed var(--line);border-radius:14px;padding:18px;text-align:center;font-size:13px;color:var(--sub)}
+.more{display:flex;flex-direction:column;gap:8px}
+.more a{display:flex;justify-content:space-between;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;text-decoration:none;font-weight:600}
+.more a span{color:var(--sub);font-weight:500;font-size:14px}
+
+.box input[type="date"]{font-size:17px}
+.example{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--key-soft);border-radius:12px;padding:10px 14px;font-size:14px}
+.example b{color:var(--key)}
+.example button{font-weight:700;color:var(--key);white-space:nowrap}
+.check{display:flex;gap:10px;align-items:flex-start;font-size:15px;cursor:pointer}
+.check input{width:20px;height:20px;margin-top:2px;accent-color:var(--key);flex:none}
+.months{display:flex;flex-direction:column;gap:8px}
+.sub{font-size:13px;color:var(--sub);font-weight:600}
+</style>
+</head>
+<body>
+<main class="app">
+  <header>
+    <h1>퇴직금 계산기</h1>
+    <p class="muted">근무한 기간과 최근 3개월 급여를 넣으면 예상 퇴직금을 계산해요. 1년 넘게 일한 알바도 받을 수 있어요.</p>
+  </header>
+
+  <div class="example" id="example" hidden>
+    <span><b>예시</b> 1년 6개월 동안 월 210만 원을 받은 경우예요</span>
+    <button id="clear">지우고 새로 계산</button>
+  </div>
+
+  <section class="panel" aria-label="근무 기간">
+    <div class="grid">
+      <div class="field"><label for="start">입사일</label><div class="box"><input type="date" id="start"></div></div>
+      <div class="field"><label for="end">퇴직일</label><div class="box"><input type="date" id="end"></div></div>
+    </div>
+    <p class="note">퇴직일은 마지막으로 일한 날의 <b>다음 날</b>이에요. 11월 30일까지 일했다면 12월 1일을 넣어요.</p>
+    <label class="check"><input type="checkbox" id="hours15"><span>4주 평균으로 일주일에 15시간 이상 일했어요</span></label>
+  </section>
+
+  <section class="panel" aria-label="최근 3개월 급여">
+    <div class="field"><span class="lb">퇴직 전 3개월 동안 받은 급여 (세전)</span>
+      <div class="months" id="months"></div>
+    </div>
+    <p class="note" id="periodNote"></p>
+    <details>
+      <summary>상여금·연차수당도 있어요 (선택)</summary>
+      <div class="months" style="margin-top:12px">
+        <div class="field"><label for="bonus">최근 1년 동안 받은 상여금 총액</label><div class="box"><input id="bonus" inputmode="numeric" placeholder="0"><span>원</span></div></div>
+        <div class="field"><label for="leave">최근 1년 동안 받은 연차수당 총액</label><div class="box"><input id="leave" inputmode="numeric" placeholder="0"><span>원</span></div></div>
+      </div>
+    </details>
+    <div id="flag" class="flag" aria-live="polite"></div>
+  </section>
+
+  <section class="slip" aria-live="polite">
+    <div class="top"><span class="muted">예상 퇴직금 (세전)</span><b id="total">0원</b></div>
+    <div class="lines" id="lines"></div>
+  </section>
+
+  <details>
+    <summary>퇴직금, 이렇게 계산해요</summary>
+    <ul>
+      <li>한 직장에서 <b>1년 이상</b> 일했고, 4주 평균 <b>주 15시간 이상</b> 일했다면 받을 수 있어요(근로자퇴직급여 보장법). 알바, 계약직도 같아요.</li>
+      <li>퇴직금 = 1일 평균임금 × 30일 × (재직일수 ÷ 365).</li>
+      <li>1일 평균임금 = 퇴직 전 3개월 동안 받은 임금 총액 ÷ 그 3개월의 날수(89~92일).</li>
+      <li>상여금과 연차수당은 1년 치 금액의 3/12만큼 3개월 임금에 더해요.</li>
+      <li>이렇게 구한 평균임금이 통상임금보다 적으면 통상임금으로 계산해야 해요. 이 계산기는 그 경우를 따로 계산하지 않아요.</li>
+      <li>퇴직소득세는 빼지 않은 금액이에요. 실제로 받는 돈은 조금 적을 수 있어요.</li>
+      <li>퇴직금은 퇴직한 날부터 14일 안에 받는 게 원칙이에요. 정확한 금액은 회사나 고용노동부(국번 없이 1350)에 확인해요.</li>
+    </ul>
+  </details>
+
+  <!-- 출시할 때 이 자리를 앱인토스 광고(배너)로 바꿔요 -->
+  <div class="ad">광고 자리 (토스에 올릴 때 광고로 바뀌어요)</div>
+
+  <nav class="more" aria-label="다른 앱">
+    <h2>자취 시리즈</h2>
+    <a href="../weekly-pay/index.html">알바 주휴수당 계산기 <span>이번 달 월급 →</span></a>
+    <a href="../unit-price/index.html">뭐가 더 쌀까 <span>단위가격 비교 →</span></a>
+    <a href="../jachwi-quiz/index.html">오늘의 자취 퀴즈 <span>하루 5문제 →</span></a>
+  </nav>
+</main>
+
+<script>
+const won = n => Math.round(n).toLocaleString('ko-KR');
+const pad = n => String(n).padStart(2,'0');
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse = s => { if(!s) return null; const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); };
+const DAY = 864e5;
+/* 날짜 사이 일수(로컬 날짜 기준, 서머타임 영향 없게 UTC로 계산) */
+const daysBetween = (a,b) => Math.round((Date.UTC(b.getFullYear(),b.getMonth(),b.getDate()) - Date.UTC(a.getFullYear(),a.getMonth(),a.getDate())) / DAY);
+/* n개월 전 같은 날. 그 달에 같은 날이 없으면 그 달 마지막 날로 맞춰요. */
+function monthsBefore(d, n){
+  const y = d.getFullYear(), m = d.getMonth() - n;
+  const last = new Date(y, m+1, 0).getDate();
+  return new Date(y, m, Math.min(d.getDate(), last));
+}
+function addYears(d, n){
+  const last = new Date(d.getFullYear()+n, d.getMonth()+1, 0).getDate();
+  return new Date(d.getFullYear()+n, d.getMonth(), Math.min(d.getDate(), last));
+}
+
+/* 계산(화면과 분리해서 테스트하기 쉽게 했어요) */
+function calc({start, end, hours15, wages, bonus, leave}){
+  const out = {ok:false, reason:''};
+  if(!start || !end) { out.reason = '입사일과 퇴직일을 넣어 주세요.'; return out; }
+  if(end <= start) { out.reason = '퇴직일이 입사일보다 뒤여야 해요.'; return out; }
+  out.serviceDays = daysBetween(start, end);
+  out.oneYear = addYears(start, 1) <= end;
+  out.periodStart = monthsBefore(end, 3);
+  out.periodDays = daysBetween(out.periodStart, end);
+  out.wageSum = wages.reduce((a,b)=>a+(b||0), 0);
+  out.bonusAdd = (bonus||0) * 3/12;
+  out.leaveAdd = (leave||0) * 3/12;
+  out.base = out.wageSum + out.bonusAdd + out.leaveAdd;
+  out.dailyAvg = out.base / out.periodDays;
+  out.amount = out.dailyAvg * 30 * out.serviceDays / 365;
+  out.eligible = out.oneYear && hours15;
+  out.ok = true;
+  return out;
+}
+
+/* 상태 */
+function exampleState(){
+  const t = new Date(); t.setHours(0,0,0,0);
+  const end = new Date(t.getFullYear(), t.getMonth()+1, 1);   // 다음 달 1일에 퇴직
+  const start = monthsBefore(end, 18);                         // 1년 6개월 전 입사
+  return {start: iso(start), end: iso(end), hours15: true, wages:[2100000,2100000,2100000], bonus:0, leave:0, example:true};
+}
+let s;
+try{ s = JSON.parse(localStorage.getItem('severance-pay')); }catch(e){}
+if(!s || !Array.isArray(s.wages)) s = exampleState();
+const persist = () => { try{ localStorage.setItem('severance-pay', JSON.stringify(s)); }catch(e){} };
+
+const $ = id => document.getElementById(id);
+const moneyInput = (el, set) => el.addEventListener('input', () => {
+  const d = el.value.replace(/\D/g,'').slice(0,10);
+  set(+d || 0); el.value = d ? won(+d) : ''; s.example = false; update();
+});
+
+function renderMonths(){
+  const end = parse(s.end);
+  const labels = [];
+  if(end){
+    // 퇴직일 기준 직전 3개월(오래된 달부터)
+    for(let i=3;i>=1;i--){
+      const a = monthsBefore(end, i), b = new Date(monthsBefore(end, i-1).getTime() - DAY);
+      labels.push(`${a.getMonth()+1}/${a.getDate()} ~ ${b.getMonth()+1}/${b.getDate()}`);
+    }
+  } else labels.push('첫째 달','둘째 달','셋째 달');
+  $('months').innerHTML = labels.map((l,i)=>`
+    <div class="field"><label class="sub" for="w${i}">${l}</label>
+      <div class="box"><input id="w${i}" inputmode="numeric" placeholder="0" value="${s.wages[i]?won(s.wages[i]):''}"><span>원</span></div></div>`).join('');
+  [0,1,2].forEach(i => moneyInput($('w'+i), v => s.wages[i] = v));
+}
+
+function render(){
+  $('start').value = s.start || '';
+  $('end').value = s.end || '';
+  $('hours15').checked = !!s.hours15;
+  $('bonus').value = s.bonus ? won(s.bonus) : '';
+  $('leave').value = s.leave ? won(s.leave) : '';
+  renderMonths();
+  update();
+}
+
+function update(){
+  const r = calc({start:parse(s.start), end:parse(s.end), hours15:s.hours15, wages:s.wages, bonus:s.bonus, leave:s.leave});
+  $('example').hidden = !s.example;
+  const f = $('flag');
+  if(!r.ok){
+    f.className = 'flag no'; f.textContent = r.reason;
+    $('total').textContent = '0원'; $('lines').innerHTML = ''; $('periodNote').textContent = '';
+    persist(); return;
+  }
+  const y = Math.floor(r.serviceDays/365), d = r.serviceDays % 365;
+  $('periodNote').textContent = `${r.periodStart.getMonth()+1}월 ${r.periodStart.getDate()}일부터 퇴직 전날까지 ${r.periodDays}일 동안 받은 급여예요.`;
+  if(r.eligible){ f.className = 'flag ok'; f.textContent = `재직 ${r.serviceDays.toLocaleString()}일 → 퇴직금을 받을 수 있어요.`; }
+  else if(!r.oneYear){ f.className = 'flag no'; f.textContent = `재직 ${r.serviceDays.toLocaleString()}일 → 1년이 안 돼서 퇴직금이 없어요. 1년을 채우면 받을 수 있어요.`; }
+  else { f.className = 'flag no'; f.textContent = '주 15시간 미만으로 일했다면 퇴직금 대상이 아니에요.'; }
+
+  $('total').textContent = r.eligible ? won(r.amount)+'원' : '0원';
+  $('lines').innerHTML = `
+    <div class="ln"><span>재직 기간</span><b>${r.serviceDays.toLocaleString()}일 (약 ${y}년 ${d}일)</b></div>
+    <div class="ln"><span>3개월 급여 합계</span><b>${won(r.wageSum)}원</b></div>
+    ${r.bonusAdd ? `<div class="ln"><span>상여금 × 3/12</span><b>${won(r.bonusAdd)}원</b></div>` : ''}
+    ${r.leaveAdd ? `<div class="ln"><span>연차수당 × 3/12</span><b>${won(r.leaveAdd)}원</b></div>` : ''}
+    <div class="ln sum"><span>평균임금 계산 금액</span><b>${won(r.base)}원</b></div>
+    <div class="ln"><span>÷ 3개월 날수</span><b>${r.periodDays}일</b></div>
+    <div class="ln sum"><span>1일 평균임금</span><b>${r.dailyAvg.toLocaleString('ko-KR',{maximumFractionDigits:2})}원</b></div>
+    <div class="ln"><span>× 30일 × ${r.serviceDays.toLocaleString()} ÷ 365</span><b>${won(r.dailyAvg*30*r.serviceDays/365)}원</b></div>`;
+  persist();
+}
+
+$('start').addEventListener('change', e => { s.start = e.target.value; s.example = false; update(); });
+$('end').addEventListener('change', e => { s.end = e.target.value; s.example = false; renderMonths(); update(); });
+$('hours15').addEventListener('change', e => { s.hours15 = e.target.checked; s.example = false; update(); });
+moneyInput($('bonus'), v => s.bonus = v);
+moneyInput($('leave'), v => s.leave = v);
+$('clear').onclick = () => { s = {start:'', end:'', hours15:true, wages:[0,0,0], bonus:0, leave:0, example:false}; render(); $('start').focus(); };
+render();
+</script>
+</body>
+</html>

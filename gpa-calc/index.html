@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>학점 계산기</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<style>
+/* layout: one phone-width column. Scale switch and semester tabs on top, the course list
+   reads like a 성적표 row by row, and the summary card shows 평점 like a transcript footer. */
+:root{
+  --bg:#F6F8F7; --card:#FFFFFF; --ink:#16201E; --sub:#5F6B68; --line:#E1E7E5; --field:#F1F4F3;
+  --key:#0F8A7C; --key-ink:#FFFFFF; --key-soft:#E2F3F0;
+  --warn:#B5522B; --warn-soft:#FBEBE3;
+  --display:'Do Hyeon','IBM Plex Sans KR','Apple SD Gothic Neo',sans-serif;
+  --body:'IBM Plex Sans KR','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0F1514; --card:#18211F; --ink:#E8EFED; --sub:#97A5A1; --line:#2A3633; --field:#212B29;
+  --key:#3CC2B1; --key-ink:#06211D; --key-soft:#14332E;
+  --warn:#EE9670; --warn-soft:#3A2218; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0F1514; --card:#18211F; --ink:#E8EFED; --sub:#97A5A1; --line:#2A3633; --field:#212B29;
+  --key:#3CC2B1; --key-ink:#06211D; --key-soft:#14332E;
+  --warn:#EE9670; --warn-soft:#3A2218; color-scheme:dark}
+
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html,body{min-height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.55;
+  word-break:keep-all;overflow-wrap:anywhere;-webkit-font-smoothing:antialiased}
+button,input,select,a{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer}
+:focus-visible{outline:2px solid var(--key);outline-offset:2px;border-radius:10px}
+.app{max-width:460px;margin:0 auto;display:flex;flex-direction:column;gap:16px;
+  padding-left:max(20px, env(safe-area-inset-left, 0px));padding-right:max(20px, env(safe-area-inset-right, 0px));
+  padding-block:24px 40px}
+header{display:flex;flex-direction:column;gap:6px}
+h1{font-family:var(--display);font-weight:400;font-size:34px;line-height:1.2}
+h2{font-size:14px;color:var(--sub);font-weight:600}
+.muted{color:var(--sub)}
+.note{font-size:13px;color:var(--sub)}
+.seg{display:flex;background:var(--field);border-radius:12px;padding:4px;gap:4px}
+.seg button{flex:1;padding:10px 4px;border-radius:9px;font-size:14px;font-weight:600;color:var(--sub)}
+.seg button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.example{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--key-soft);border-radius:12px;padding:10px 14px;font-size:14px}
+.example b{color:var(--key)}
+.example button{font-weight:700;color:var(--key);white-space:nowrap}
+
+/* semester tabs */
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.tab{flex:none;padding:8px 14px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-size:14px;font-weight:600;color:var(--sub);white-space:nowrap}
+.tab[aria-selected="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tab small{font-weight:500;margin-left:4px;opacity:.8;font-variant-numeric:tabular-nums}
+.tab.add{border-style:dashed}
+
+/* course list */
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.semhead{display:flex;align-items:center;gap:8px}
+.semname{flex:1;min-width:0;border:0;background:none;font-weight:700;font-size:17px;padding:4px 0}
+.semname:focus{outline:none;box-shadow:0 2px 0 var(--key)}
+.link{font-size:13px;color:var(--sub);padding:4px 6px}
+.cols{display:grid;grid-template-columns:1fr 58px 66px 40px 28px;gap:6px;font-size:12px;color:var(--sub);font-weight:600;padding:0 2px}
+.course{display:grid;grid-template-columns:1fr 58px 66px 40px 28px;gap:6px;align-items:center}
+.course input[type=text],.course select{width:100%;min-width:0;background:var(--field);border:0;border-radius:10px;padding:10px 8px;font-size:15px;min-height:44px}
+.course select{font-weight:600;font-variant-numeric:tabular-nums;appearance:none;-webkit-appearance:none;text-align:center;text-align-last:center}
+.course input:focus,.course select:focus{outline:none;box-shadow:0 0 0 2px var(--key)}
+.major{display:grid;place-items:center;min-height:44px}
+.major input{width:20px;height:20px;accent-color:var(--key)}
+.del{min-height:44px;color:var(--sub);font-size:18px}
+.addc{padding:12px;border-radius:12px;border:1.5px dashed var(--line);color:var(--sub);font-weight:600}
+
+/* summary */
+.slip{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.slip .top{padding:18px 16px 14px;display:flex;flex-direction:column;gap:2px;border-bottom:1px dashed var(--line)}
+.slip .top b{font-family:var(--display);font-weight:400;font-size:44px;line-height:1.1;color:var(--key);font-variant-numeric:tabular-nums}
+.slip .top b small{font-size:22px;color:var(--sub)}
+.lines{padding:12px 16px 16px;display:flex;flex-direction:column;gap:8px}
+.ln{display:flex;justify-content:space-between;gap:12px;font-size:15px}
+.ln span{color:var(--sub)}
+.ln b{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ln.sum{border-top:1px solid var(--line);padding-top:10px}
+details{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+summary{font-weight:700;cursor:pointer}
+details ul{margin-top:10px;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:14px}
+.ad{border:1.5px dashed var(--line);border-radius:14px;padding:18px;text-align:center;font-size:13px;color:var(--sub)}
+.more{display:flex;flex-direction:column;gap:8px}
+.more a{display:flex;justify-content:space-between;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;text-decoration:none;font-weight:600}
+.more a span{color:var(--sub);font-weight:500;font-size:14px}
+</style>
+</head>
+<body>
+<main class="app">
+  <header>
+    <h1>학점 계산기</h1>
+    <p class="muted">과목별 학점과 성적을 넣으면 학기 평점, 누적 평점, 전공 평점을 계산해요.</p>
+  </header>
+
+  <div class="seg" role="group" aria-label="만점 기준">
+    <button data-scale="4.5">4.5 만점</button><button data-scale="4.3">4.3 만점</button>
+  </div>
+
+  <div class="example" id="example" hidden>
+    <span><b>예시</b> 성적을 넣어 두었어요</span>
+    <button id="clear">지우고 새로 입력</button>
+  </div>
+
+  <nav class="tabs" id="tabs" role="tablist" aria-label="학기"></nav>
+
+  <section class="panel" id="panel" aria-label="과목 목록"></section>
+
+  <section class="slip" aria-live="polite">
+    <div class="top"><span class="muted">전체 누적 평점</span><b id="total">-</b></div>
+    <div class="lines" id="lines"></div>
+  </section>
+
+  <details>
+    <summary>평점, 이렇게 계산해요</summary>
+    <ul>
+      <li>평점 = (과목 학점 × 성적 점수)의 합 ÷ 성적을 받은 과목 학점의 합이에요.</li>
+      <li>F는 평점 계산에 들어가지만 이수학점에는 넣지 않아요.</li>
+      <li>P(통과)는 이수학점에만 넣고 평점에는 넣지 않아요. NP는 둘 다 넣지 않아요.</li>
+      <li>평점은 소수점 셋째 자리에서 반올림해 보여줘요. 학교마다 버림을 쓰기도 해요.</li>
+      <li>4.3 ↔ 4.5 환산은 단순 비율(평점 × 4.5 ÷ 4.3)로 계산했어요. 학교와 회사마다 따로 정한 환산표를 쓰는 경우가 많으니, 제출할 곳의 기준을 꼭 확인하세요.</li>
+    </ul>
+  </details>
+
+  <!-- 출시할 때 이 자리를 앱인토스 광고(배너)로 바꿔요 -->
+  <div class="ad">광고 자리 (토스에 올릴 때 광고로 바뀌어요)</div>
+
+  <nav class="more" aria-label="다른 앱">
+    <h2>자취 시리즈</h2>
+    <a href="../dday-stamp/index.html">D-day 도장판 <span>시험까지 →</span></a>
+    <a href="../daily-english/index.html">하루 한 문장 영어 <span>하루 1문장 →</span></a>
+    <a href="../weekly-pay/index.html">알바 주휴수당 계산기 <span>월급 계산 →</span></a>
+  </nav>
+</main>
+
+<script>
+/* 만점 기준별 성적 점수. P/NP는 평점에 넣지 않아요. */
+const SCALES = {
+  '4.5': {'A+':4.5,'A0':4.0,'B+':3.5,'B0':3.0,'C+':2.5,'C0':2.0,'D+':1.5,'D0':1.0,'F':0},
+  '4.3': {'A+':4.3,'A0':4.0,'A-':3.7,'B+':3.3,'B0':3.0,'B-':2.7,'C+':2.3,'C0':2.0,'C-':1.7,'D+':1.3,'D0':1.0,'D-':0.7,'F':0},
+};
+const PASS = ['P','NP'];
+const CREDITS = [0.5,1,2,3,4];
+
+const course = (name='', credit=3, grade='A0', major=false) => ({name, credit, grade, major});
+const EXAMPLE = () => ({scale:'4.5', active:0, example:true, semesters:[
+  {name:'1학년 1학기', courses:[course('대학 글쓰기',3,'A+'),course('경제학원론',3,'B+',true),course('미적분학',3,'A0',true),course('교양 영어',2,'B0'),course('신입생 세미나',1,'P')]},
+  {name:'1학년 2학기', courses:[course('미시경제학',3,'A0',true),course('통계학',3,'B+',true),course('심리학의 이해',3,'A+'),course('체육',1,'P')]},
+]});
+
+let st;
+try{ st = JSON.parse(localStorage.getItem('gpa-calc')); }catch(e){}
+if(!st || !Array.isArray(st.semesters) || !st.semesters.length) st = EXAMPLE();
+const save = () => { try{ localStorage.setItem('gpa-calc', JSON.stringify(st)); }catch(e){} };
+const esc = s => String(s).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+const $ = id => document.getElementById(id);
+
+/* 4.3 → 4.5로 바꿀 때 4.5에 없는 A-, B- 같은 성적은 0(A0, B0)으로 옮겨요. */
+function fitGrade(g, scale){
+  if(PASS.includes(g) || g in SCALES[scale]) return g;
+  return g[0] + '0';
+}
+
+/* 과목 목록으로 평점 계산. 계산할 과목이 없으면 gpa는 null */
+function calc(courses, scale){
+  const pts = SCALES[scale];
+  let sum = 0, graded = 0, earned = 0;
+  for(const c of courses){
+    const cr = Number(c.credit) || 0;
+    if(c.grade === 'P'){ earned += cr; continue; }
+    if(c.grade === 'NP') continue;
+    const p = pts[fitGrade(c.grade, scale)];
+    sum += cr * p; graded += cr;
+    if(p > 0) earned += cr;
+  }
+  return {gpa: graded ? sum / graded : null, graded, earned};
+}
+const fmt = v => v == null ? '-' : (Math.round(v * 100) / 100).toFixed(2);
+
+function renderTabs(){
+  $('tabs').innerHTML = st.semesters.map((s,i)=>{
+    const r = calc(s.courses, st.scale);
+    return `<button class="tab" role="tab" data-i="${i}" aria-selected="${i===st.active}">${esc(s.name||('학기 '+(i+1)))}<small>${fmt(r.gpa)}</small></button>`;
+  }).join('') + `<button class="tab add" id="addSem">+ 학기 추가</button>`;
+}
+
+function renderPanel(){
+  const s = st.semesters[st.active];
+  const grades = [...Object.keys(SCALES[st.scale]), ...PASS];
+  $('panel').innerHTML = `
+    <div class="semhead">
+      <input class="semname" id="semname" value="${esc(s.name)}" aria-label="학기 이름" placeholder="학기 이름">
+      ${st.semesters.length > 1 ? '<button class="link" id="delSem">학기 삭제</button>' : ''}
+    </div>
+    <div class="cols" aria-hidden="true"><span>과목</span><span>학점</span><span>성적</span><span>전공</span><span></span></div>
+    ${s.courses.map((c,j)=>`
+      <div class="course" data-j="${j}">
+        <input type="text" id="cn-${st.active}-${j}" data-k="name" value="${esc(c.name)}" placeholder="과목 ${j+1}" aria-label="과목 ${j+1} 이름">
+        <select id="cc-${st.active}-${j}" data-k="credit" aria-label="학점">${CREDITS.map(v=>`<option value="${v}" ${Number(c.credit)===v?'selected':''}>${v}</option>`).join('')}</select>
+        <select id="cg-${st.active}-${j}" data-k="grade" aria-label="성적">${grades.map(g=>`<option ${fitGrade(c.grade,st.scale)===g?'selected':''}>${g}</option>`).join('')}</select>
+        <label class="major"><input type="checkbox" data-k="major" ${c.major?'checked':''} aria-label="전공 과목"></label>
+        <button class="del" data-act="del" aria-label="과목 ${j+1} 지우기">×</button>
+      </div>`).join('')}
+    <button class="addc" id="addCourse">+ 과목 추가</button>`;
+}
+
+function renderSummary(){
+  const all = st.semesters.flatMap(s=>s.courses);
+  const tot = calc(all, st.scale);
+  const maj = calc(all.filter(c=>c.major), st.scale);
+  const sem = calc(st.semesters[st.active].courses, st.scale);
+  const other = st.scale === '4.5' ? '4.3' : '4.5';
+  const conv = tot.gpa == null ? null : tot.gpa * Number(other) / Number(st.scale);
+  $('total').innerHTML = tot.gpa == null ? '-' : `${fmt(tot.gpa)}<small> / ${st.scale}</small>`;
+  $('lines').innerHTML = `
+    <div class="ln"><span>${esc(st.semesters[st.active].name || '이번 학기')} 평점</span><b>${fmt(sem.gpa)}</b></div>
+    <div class="ln"><span>전공 평점</span><b>${fmt(maj.gpa)}</b></div>
+    <div class="ln"><span>총 이수학점 (P 포함)</span><b>${tot.earned}학점</b></div>
+    <div class="ln"><span>평점 계산에 들어간 학점</span><b>${tot.graded}학점</b></div>
+    <div class="ln sum"><span>${other} 만점으로 환산 (단순 비율)</span><b>${fmt(conv)}</b></div>`;
+}
+
+function render(){
+  document.querySelectorAll('[data-scale]').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.scale===st.scale)));
+  $('example').hidden = !st.example;
+  renderTabs(); renderPanel(); renderSummary(); save();
+}
+function refresh(){ renderTabs(); renderSummary(); save(); }
+
+/* 입력 */
+document.querySelectorAll('[data-scale]').forEach(b=>b.onclick=()=>{
+  st.scale = b.dataset.scale;
+  st.semesters.forEach(s=>s.courses.forEach(c=>c.grade = fitGrade(c.grade, st.scale)));
+  render();
+});
+$('tabs').addEventListener('click', e=>{
+  const b = e.target.closest('button'); if(!b) return;
+  if(b.id === 'addSem'){
+    st.example = false;
+    st.semesters.push({name:`${st.semesters.length+1}번째 학기`, courses:[course(),course(),course()]});
+    st.active = st.semesters.length - 1;
+  } else st.active = +b.dataset.i;
+  render();
+});
+$('panel').addEventListener('input', e=>{
+  const t = e.target, s = st.semesters[st.active];
+  st.example = false; $('example').hidden = true;
+  if(t.id === 'semname'){ s.name = t.value; refresh(); return; }
+  const row = t.closest('.course'); if(!row) return;
+  const c = s.courses[+row.dataset.j], k = t.dataset.k;
+  if(k === 'name') c.name = t.value;
+  if(k === 'credit') c.credit = Number(t.value);
+  if(k === 'grade') c.grade = t.value;
+  if(k === 'major') c.major = t.checked;
+  refresh();
+});
+$('panel').addEventListener('click', e=>{
+  const b = e.target.closest('button'); if(!b) return;
+  const s = st.semesters[st.active];
+  st.example = false;
+  if(b.id === 'addCourse'){ s.courses.push(course()); render(); $(`cn-${st.active}-${s.courses.length-1}`).focus(); return; }
+  if(b.id === 'delSem'){ st.semesters.splice(st.active,1); st.active = Math.max(0, st.active-1); render(); return; }
+  if(b.dataset.act === 'del'){ s.courses.splice(+b.closest('.course').dataset.j,1); render(); }
+});
+$('clear').onclick = ()=>{ st = {scale:st.scale, active:0, example:false, semesters:[{name:'1학년 1학기', courses:[course(),course(),course()]}]}; render(); $('cn-0-0').focus(); };
+render();
+</script>
+</body>
+</html>

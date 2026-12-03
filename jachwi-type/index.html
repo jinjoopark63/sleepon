@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>나의 자취 유형 테스트</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<style>
+/* layout: one phone-width column, three screens (intro → 10 questions → result card).
+   Shares the 자취 퀴즈 tokens so the two apps feel like one series; each result type
+   brings its own colour for the result card only. */
+:root{
+  --bg:#F6F8F7; --card:#FFFFFF; --ink:#16201E; --sub:#5F6B68; --line:#E1E7E5;
+  --key:#0F8A7C; --key-ink:#FFFFFF; --key-soft:#E2F3F0;
+  --t-fridge:#2F9E5B; --t-delivery:#E2612D; --t-clean:#2D7BD8; --t-homebody:#8A63D2;
+  --t-planner:#B8860B; --t-social:#D6457A; --t-deco:#0F8A7C;
+  --display:'Do Hyeon','IBM Plex Sans KR','Apple SD Gothic Neo',sans-serif;
+  --body:'IBM Plex Sans KR','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0F1514; --card:#18211F; --ink:#E8EFED; --sub:#97A5A1; --line:#2A3633;
+  --key:#3CC2B1; --key-ink:#06211D; --key-soft:#14332E;
+  --t-fridge:#5BC985; --t-delivery:#F08A5D; --t-clean:#6AA8F0; --t-homebody:#B094EE;
+  --t-planner:#E0B443; --t-social:#F07AA5; --t-deco:#3CC2B1; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0F1514; --card:#18211F; --ink:#E8EFED; --sub:#97A5A1; --line:#2A3633;
+  --key:#3CC2B1; --key-ink:#06211D; --key-soft:#14332E;
+  --t-fridge:#5BC985; --t-delivery:#F08A5D; --t-clean:#6AA8F0; --t-homebody:#B094EE;
+  --t-planner:#E0B443; --t-social:#F07AA5; --t-deco:#3CC2B1; color-scheme:dark}
+
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.6;
+  word-break:keep-all;overflow-wrap:anywhere;-webkit-font-smoothing:antialiased}
+button,a{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer}
+:focus-visible{outline:2px solid var(--key);outline-offset:2px;border-radius:10px}
+.app{max-width:460px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;
+  padding-left:max(20px, env(safe-area-inset-left, 0px));padding-right:max(20px, env(safe-area-inset-right, 0px));
+  padding-block:24px 32px}
+.screen{display:flex;flex-direction:column;gap:20px;flex:1}
+.eyebrow{font-size:13px;color:var(--sub);letter-spacing:.02em}
+h1{font-family:var(--display);font-weight:400;font-size:36px;line-height:1.2;text-wrap:balance}
+h2{font-family:var(--display);font-weight:400;font-size:25px;line-height:1.35;text-wrap:balance}
+h3{font-size:15px;font-weight:700}
+.muted{color:var(--sub)}
+.spacer{flex:1}
+.btn{display:block;width:100%;padding:16px;border-radius:14px;font-weight:700;font-size:17px;text-align:center;text-decoration:none;
+  background:var(--key);color:var(--key-ink);transition:transform .08s}
+.btn:active{transform:scale(.98)}
+.btn.ghost{background:var(--key-soft);color:var(--key)}
+.row{display:flex;gap:10px}
+
+/* intro */
+.intro{display:flex;flex-direction:column;gap:12px;padding-top:12px}
+.lineup{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.mini{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 10px;display:flex;flex-direction:column;gap:6px;align-items:flex-start;font-size:13px;font-weight:600}
+.badge{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:#fff;font-family:var(--display);font-size:18px;background:var(--tc)}
+.mini .q{color:var(--sub)}
+
+/* question */
+.bar{display:flex;align-items:center;gap:12px}
+.track{flex:1;height:8px;border-radius:99px;background:var(--line);overflow:hidden}
+.fill{height:100%;background:var(--key);border-radius:99px;transition:width .3s}
+.count{font-size:14px;color:var(--sub);font-variant-numeric:tabular-nums}
+.choices{display:flex;flex-direction:column;gap:10px}
+.choice{text-align:left;padding:16px;border-radius:14px;background:var(--card);border:1.5px solid var(--line);font-weight:500;transition:border-color .15s,background .15s}
+.choice:hover{border-color:var(--key)}
+.choice.picked{border-color:var(--key);background:var(--key-soft)}
+.back{align-self:flex-start;font-size:14px;color:var(--sub);padding:4px 0}
+
+/* result */
+.card{border-radius:22px;padding:24px 20px;display:flex;flex-direction:column;gap:12px;
+  background:var(--card);border:2px solid var(--tc)}
+.card .badge{width:56px;height:56px;border-radius:16px;font-size:30px}
+.card .name{font-family:var(--display);font-size:34px;line-height:1.15;color:var(--tc)}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{font-size:13px;font-weight:600;padding:3px 10px;border-radius:999px;border:1px solid var(--tc);color:var(--tc)}
+.block{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:8px}
+.block ul{padding-left:18px;display:flex;flex-direction:column;gap:4px;font-size:15px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pair .block{gap:6px}
+.pair .who{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px}
+.pair .who .badge{width:28px;height:28px;font-size:15px;border-radius:8px;flex:none}
+.pair p{font-size:13px;color:var(--sub)}
+.bars{display:flex;flex-direction:column;gap:8px}
+.br{display:grid;grid-template-columns:96px 1fr 40px;gap:10px;align-items:center;font-size:13px}
+.br .t{height:10px;border-radius:99px;background:var(--line);overflow:hidden}
+.br .t i{display:block;height:100%;background:var(--tc);border-radius:99px}
+.br b{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.tip{background:var(--key-soft);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:8px}
+.tip b{color:var(--key)}
+.ad{border:1.5px dashed var(--line);border-radius:14px;padding:18px;text-align:center;font-size:13px;color:var(--sub)}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom, 0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1}
+@media (max-width:360px){.pair{grid-template-columns:1fr}}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main class="app" id="app"></main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* 결과 화면에서 넘어갈 자취 퀴즈 주소. 토스에 올릴 때는 퀴즈 미니앱 주소로 바꿔요. */
+const QUIZ_URL = '../jachwi-quiz/index.html';
+
+/* ───────── 유형 ───────── */
+const TYPES = {
+  fridge:{name:'냉장고 파먹기형', mark:'냉', tags:['알뜰살뜰','요리 고수','재료 활용'],
+    one:'남은 재료로 근사한 한 끼를 뚝딱 만드는 생존 요리사',
+    good:['식비가 적게 들어요','유통기한을 꿰고 있어요','친구들이 밥 먹으러 와요'],
+    care:['장을 너무 많이 봐서 재료가 상하기도 해요','설거지가 늘 산더미예요'],
+    tip:'냉동 고기는 실온 말고 냉장실에서 녹이는 게 가장 안전해요.',
+    match:'social', clash:'delivery'},
+  delivery:{name:'배달 VIP형', mark:'배', tags:['편리함 최우선','맛집 지도','시간 절약'],
+    one:'동네 맛집 리뷰는 내가 다 썼다, 배달앱 단골 고객',
+    good:['동네 맛집 정보통이에요','요리할 시간에 다른 걸 해요','설거지가 거의 없어요'],
+    care:['배달비와 식비가 생각보다 커요','일회용기 분리배출이 쌓여요'],
+    tip:'배달 용기는 음식물을 헹궈서 버려야 재활용이 돼요. 기름 묻은 건 종량제 봉투로 가요.',
+    match:'homebody', clash:'planner'},
+  clean:{name:'깔끔 정리왕형', mark:'정', tags:['정리정돈','먹자마자 설거지','라벨링'],
+    one:'모든 물건에 제자리가 있는, 집이 곧 쇼룸인 사람',
+    good:['언제 손님이 와도 괜찮아요','물건을 잃어버리지 않아요','보증금 돌려받을 때 걱정 없어요'],
+    care:['남의 어질러진 꼴을 못 봐요','청소하느라 쉬는 날이 사라져요'],
+    tip:'곰팡이 청소할 때 락스와 식초는 절대 섞으면 안 돼요. 염소가스가 나와요.',
+    match:'planner', clash:'homebody'},
+  homebody:{name:'침대 지박령형', mark:'침', tags:['휴식 전문가','이불 밖은 위험해','충전 중'],
+    one:'집은 쉬는 곳, 침대에서 하루를 완성하는 휴식 장인',
+    good:['스트레스를 잘 풀어요','혼자서도 심심하지 않아요','돈 쓸 일이 적어요'],
+    care:['빨래와 설거지가 쌓이기 쉬워요','택배 상자가 탑이 돼요'],
+    tip:'멀티탭은 침대나 이불 밑에 두지 마세요. 열이 쌓여 불이 날 수 있어요.',
+    match:'delivery', clash:'clean'},
+  planner:{name:'가계부 장인형', mark:'계', tags:['고정비 관리','자동이체','계획형'],
+    one:'월세 날짜와 관리비를 한 번도 놓친 적 없는 살림 매니저',
+    good:['돈이 어디로 새는지 알아요','계약서를 꼼꼼히 읽어요','비상금이 있어요'],
+    care:['계획이 틀어지면 스트레스를 받아요','가끔은 아끼다 못 즐겨요'],
+    tip:'조건이 맞으면 연말정산 때 월세 세액공제를 받을 수 있어요. 국세청에서 조건을 확인해요.',
+    match:'clean', clash:'delivery'},
+  social:{name:'우리집 사랑방형', mark:'방', tags:['손님 환영','파티 호스트','정 많음'],
+    one:'우리 집이 곧 모임 장소, 친구들의 아지트 주인',
+    good:['혼자 살아도 외롭지 않아요','정보가 빨리 들어와요','같이 장 보면 싸요'],
+    care:['혼자 쉬는 시간이 부족해요','모임 비용 정산이 헷갈려요'],
+    tip:'모임 비용은 바로 나눠서 정산해 두면 서운할 일이 줄어요.',
+    match:'fridge', clash:'homebody'},
+  deco:{name:'방꾸미기 장인형', mark:'꾸', tags:['조명 덕후','소품 수집','감성 충만'],
+    one:'원룸도 카페처럼, 조명 하나로 분위기를 바꾸는 사람',
+    good:['집에 있으면 기분이 좋아요','작은 공간도 잘 활용해요','사진이 잘 나와요'],
+    care:['소품 지출이 조용히 커요','벽에 못 박기 전에 꼭 집주인에게 물어봐야 해요'],
+    tip:'이사 나갈 때 원상복구 범위로 다투지 않으려면, 입주할 때 집 상태를 사진으로 남겨 두세요.',
+    match:'clean', clash:'delivery'},
+};
+const ORDER = ['fridge','delivery','clean','homebody','planner','social','deco'];
+
+/* ───────── 질문 ─────────
+   p: 그 답을 고르면 점수를 받는 유형. 질문을 바꾸려면 여기만 고치면 돼요. */
+const QUESTIONS = [
+  {q:'밖에서 돌아와 집에 들어오면 제일 먼저 하는 일은?', c:[
+    {t:'냉장고를 열고 뭐 해 먹을지 본다', p:{fridge:2}},
+    {t:'배달앱부터 켠다', p:{delivery:2}},
+    {t:'겉옷을 바로 걸고 가방을 제자리에 둔다', p:{clean:2}},
+    {t:'일단 침대에 눕는다', p:{homebody:2}}]},
+  {q:'아무 약속 없는 주말, 나는?', c:[
+    {t:'친구들을 우리 집으로 부른다', p:{social:2}},
+    {t:'소품샵이나 다이소를 구경하러 간다', p:{deco:2}},
+    {t:'밀린 청소와 빨래를 끝낸다', p:{clean:1,planner:1}},
+    {t:'아무것도 안 하는 게 계획이다', p:{homebody:2}}]},
+  {q:'월급이나 용돈이 들어온 날, 가장 먼저 하는 일은?', c:[
+    {t:'월세, 통신비 같은 고정비부터 나눠 둔다', p:{planner:2}},
+    {t:'담아 둔 장바구니를 결제한다', p:{deco:2}},
+    {t:'오늘은 맛있는 걸 시켜 먹는다', p:{delivery:2}},
+    {t:'친구들에게 한턱 쏜다', p:{social:2}}]},
+  {q:'지금 우리 집 냉장고 상태는?', c:[
+    {t:'반찬통이 칸칸이 정리돼 있다', p:{clean:1,planner:1}},
+    {t:'재료가 꽉 차 있어서 뭐든 만들 수 있다', p:{fridge:2}},
+    {t:'음료수와 소스만 있다', p:{delivery:2}},
+    {t:'친구들이 사 온 것들이 섞여 있다', p:{social:2}}]},
+  {q:'밥을 먹고 난 뒤 설거지는?', c:[
+    {t:'먹자마자 바로 한다', p:{clean:2}},
+    {t:'모아 뒀다가 한 번에 한다', p:{homebody:2}},
+    {t:'일회용기라 할 게 없다', p:{delivery:2}},
+    {t:'요리하면서 이미 반은 해 뒀다', p:{fridge:2}}]},
+  {q:'내 방에서 가장 아끼는 물건은?', c:[
+    {t:'분위기를 바꿔 주는 조명', p:{deco:2}},
+    {t:'푹신한 침대와 이불', p:{homebody:2}},
+    {t:'에어프라이어나 큰 냄비', p:{fridge:2}},
+    {t:'여럿이 앉을 수 있는 테이블', p:{social:2}}]},
+  {q:'마트에 장 보러 가면?', c:[
+    {t:'적어 온 목록대로만 산다', p:{planner:2}},
+    {t:'할인 코너를 보고 메뉴를 정한다', p:{fridge:2}},
+    {t:'예쁜 물건이 보이면 일단 담는다', p:{deco:2}},
+    {t:'장은 잘 안 본다', p:{delivery:2}}]},
+  {q:'관리비나 공과금 내는 날은?', c:[
+    {t:'자동이체에 가계부까지 써 둔다', p:{planner:2}},
+    {t:'대충 이쯤이라고 기억한다', p:{homebody:2}},
+    {t:'독촉 문자를 받고 나서야 낸다', p:{delivery:1,homebody:1}},
+    {t:'룸메나 친구와 나눠 내느라 정산부터 한다', p:{social:2}}]},
+  {q:'친구가 30분 뒤에 우리 집에 온다면?', c:[
+    {t:'좋아, 지금 바로 와도 돼', p:{social:2}},
+    {t:'30분이면 충분해, 싹 치운다', p:{clean:2}},
+    {t:'다음에 오면 안 될까?', p:{homebody:2}},
+    {t:'뭘 해 먹일지부터 고민한다', p:{fridge:2}}]},
+  {q:'새 집으로 이사하면 제일 먼저 하는 일은?', c:[
+    {t:'가구 배치를 그려 본다', p:{deco:2}},
+    {t:'전입신고와 확정일자부터 챙긴다', p:{planner:2}},
+    {t:'구석구석 대청소를 한다', p:{clean:2}},
+    {t:'동네 배달 맛집을 찾아본다', p:{delivery:2}}]},
+];
+
+/* ───────── 화면 ───────── */
+const app = document.getElementById('app');
+const esc = s => String(s).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+const tc = id => `--tc:var(--t-${id})`;
+let answers = [];
+
+function renderIntro(){
+  answers = [];
+  app.innerHTML = `
+  <section class="screen">
+    <div class="intro">
+      <span class="eyebrow">질문 ${QUESTIONS.length}개 · 1분</span>
+      <h1>나의 자취 유형 테스트</h1>
+      <p class="muted">혼자 살 때 나는 어떤 사람일까요? 질문에 답하면 7가지 유형 중 나와 가장 닮은 유형과 잘 맞는 룸메를 알려드려요.</p>
+    </div>
+    <div class="lineup">
+      ${ORDER.map(id=>`<div class="mini" style="${tc(id)}"><span class="badge">${TYPES[id].mark}</span><span class="q">???</span></div>`).join('')}
+    </div>
+    <div class="spacer"></div>
+    <button class="btn" id="start">테스트 시작하기</button>
+  </section>`;
+  document.getElementById('start').onclick = () => renderQuestion(0);
+}
+
+function renderQuestion(i){
+  const Q = QUESTIONS[i];
+  app.innerHTML = `
+  <section class="screen">
+    <div class="bar">
+      <div class="track"><div class="fill" style="width:${(i/QUESTIONS.length)*100}%"></div></div>
+      <span class="count">${i+1} / ${QUESTIONS.length}</span>
+    </div>
+    ${i>0?'<button class="back" id="back">← 이전 질문</button>':''}
+    <h2>${esc(Q.q)}</h2>
+    <div class="choices">
+      ${Q.c.map((c,j)=>`<button class="choice ${answers[i]===j?'picked':''}" data-j="${j}">${esc(c.t)}</button>`).join('')}
+    </div>
+  </section>`;
+  document.querySelectorAll('.choice').forEach(b => b.onclick = () => {
+    answers[i] = +b.dataset.j;
+    b.classList.add('picked');
+    setTimeout(() => i+1 < QUESTIONS.length ? renderQuestion(i+1) : showResult(score()), 180);
+  });
+  const back = document.getElementById('back');
+  if(back) back.onclick = () => renderQuestion(i-1);
+}
+
+function score(){
+  const s = Object.fromEntries(ORDER.map(id=>[id,0]));
+  answers.forEach((j,i) => { for(const [id,v] of Object.entries(QUESTIONS[i].c[j].p)) s[id]+=v; });
+  return s;
+}
+
+/* scores가 없으면 공유 링크로 들어온 경우예요. */
+function showResult(scores, sharedId){
+  const top = sharedId || ORDER.reduce((a,b)=> scores[b]>scores[a]?b:a);
+  const T = TYPES[top], M = TYPES[T.match], C = TYPES[T.clash];
+  try{ history.replaceState(null,'','#type-'+top); }catch(e){}
+  const total = scores ? Object.values(scores).reduce((a,b)=>a+b,0) : 0;
+  const most = scores ? Math.max(...Object.values(scores)) : 1;
+  const bars = scores ? ORDER.slice().sort((a,b)=>scores[b]-scores[a]).map(id=>{
+    const pct = Math.round(scores[id]/total*100);
+    return `<div class="br" style="${tc(id)}"><span>${TYPES[id].name}</span><span class="t"><i style="width:${scores[id]/most*100}%"></i></span><b>${pct}%</b></div>`;
+  }).join('') : '';
+  app.innerHTML = `
+  <section class="screen">
+    <span class="eyebrow">${sharedId?'친구의 자취 유형':'나의 자취 유형은'}</span>
+    <div class="card" style="${tc(top)}">
+      <span class="badge">${T.mark}</span>
+      <div class="name">${T.name}</div>
+      <p>${T.one}</p>
+      <div class="tags">${T.tags.map(t=>`<span class="tag">#${t}</span>`).join('')}</div>
+    </div>
+    <div class="block"><h3>이런 점이 좋아요</h3><ul>${T.good.map(g=>`<li>${g}</li>`).join('')}</ul></div>
+    <div class="block"><h3>이건 조심해요</h3><ul>${T.care.map(g=>`<li>${g}</li>`).join('')}</ul></div>
+    <div class="pair">
+      <div class="block"><h3>잘 맞는 룸메</h3><div class="who" style="${tc(T.match)}"><span class="badge">${M.mark}</span>${M.name}</div><p>${M.one}</p></div>
+      <div class="block"><h3>부딪히는 룸메</h3><div class="who" style="${tc(T.clash)}"><span class="badge">${C.mark}</span>${C.name}</div><p>${C.one}</p></div>
+    </div>
+    ${scores?`<div class="block"><h3>나의 유형 구성</h3><div class="bars">${bars}</div></div>`:''}
+    <div class="tip">
+      <b>${T.name}을 위한 자취 상식</b>
+      <p>${T.tip}</p>
+      <a class="btn" href="${QUIZ_URL}">자취 상식 퀴즈 풀어보기</a>
+    </div>
+    <!-- 출시할 때 이 자리를 앱인토스 광고(배너)로 바꿔요 -->
+    <div class="ad">광고 자리 (토스에 올릴 때 광고로 바뀌어요)</div>
+    <div class="row">
+      ${sharedId
+        ? `<button class="btn" id="retry">나도 테스트하기</button>`
+        : `<button class="btn ghost" id="retry">다시 하기</button><button class="btn" id="share">결과 공유하기</button>`}
+    </div>
+  </section>`;
+  document.getElementById('retry').onclick = () => { try{ history.replaceState(null,'',location.pathname+location.search); }catch(e){} renderIntro(); window.scrollTo({top:0}); };
+  const sh = document.getElementById('share');
+  if(sh) sh.onclick = () => share(T);
+  window.scrollTo({top:0});
+}
+
+function share(T){
+  const text = `나의 자취 유형은 '${T.name}'\n${T.one}\n너는 어떤 유형이야?`;
+  // 토스에 올릴 때는 앱인토스 공유 기능으로 바꿔요.
+  const url = location.href;
+  if(navigator.share){ navigator.share({text, url}).catch(()=>copy(text+'\n'+url)); } else copy(text+'\n'+url);
+}
+function copy(text){
+  if(navigator.clipboard) navigator.clipboard.writeText(text).then(()=>toast('결과를 복사했어요'), ()=>toast('복사하지 못했어요'));
+  else toast('복사하지 못했어요');
+}
+let tt;
+function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(tt); tt=setTimeout(()=>t.classList.remove('show'),1800); }
+
+/* 공유 링크(#type-유형)로 들어오면 그 결과를 먼저 보여줘요. */
+function route(){
+  const m = location.hash.match(/^#type-(\w+)$/);
+  if(m && TYPES[m[1]]) showResult(null, m[1]); else renderIntro();
+}
+window.addEventListener('hashchange', route);
+route();
+</script>
+</body>
+</html>
